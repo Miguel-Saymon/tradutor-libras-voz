@@ -9,17 +9,23 @@
     <link rel="stylesheet" href="/src/comum/estilos.css">
     <link rel="stylesheet" href="/src/comum/layout-traducao.css">
     <link rel="stylesheet" href="./estilos.css">
-    <script type="module" src="./main.js"></script>
+    <link rel="stylesheet" href="/src/comum/areas.css">
+    <script type="module" src="./entrada.js"></script>
   </head>
-  <body>
+  <body data-area-pendente>
     <main class="pagina-traducao">
+      <nav class="navegacao-areas" aria-label="Área do site">
+        <a data-nav-visualizacao href="%BASE_URL%">Visualização</a>
+        <a data-nav-organizacao href="%BASE_URL%src/organizacao/">Organização</a>
+        <button type="button" data-sair-organizacao data-organizacao hidden>Sair</button>
+      </nav>
       <header class="cabecalho-traducao">
         <h1 class="placas"><span class="placa-libras">Libras</span><span class="placa-seta">→</span><span class="placa-voz">Voz</span></h1>
         <a class="voltar" href="%BASE_URL%">Voltar ao início</a>
       </header>
       <div class="layout-traducao">
         <section class="painel painel-libras bloco-fixo bloco-camera" aria-labelledby="titulo-camera">
-          <h2 id="titulo-camera">Câmera e pontos das mãos</h2>
+          <h2 id="titulo-camera">Câmera</h2>
           <div class="controles-camera">
             <button id="iniciar-camera" class="acao-principal" type="button" aria-label="Iniciar câmera">Iniciar câmera</button>
             <button id="parar-camera" type="button" aria-label="Parar câmera" disabled>Parar</button>
@@ -27,13 +33,13 @@
           <p id="estado-camera" role="status">Câmera desligada. Clique em Iniciar câmera e permita o acesso.</p>
           <div class="enquadramento">
             <video id="camera" autoplay muted playsinline aria-label="Imagem espelhada da câmera"></video>
-            <canvas id="pontos" aria-hidden="true"></canvas>
+            <canvas id="pontos" aria-hidden="true" data-organizacao hidden></canvas>
           </div>
-          <div class="metricas">
+          <div class="metricas" data-organizacao hidden>
             <p>FPS: <strong id="fps">0</strong></p>
             <p>Mãos detectadas: <strong id="quantidade-maos">0</strong> / 2</p>
           </div>
-          <details class="ajuda">
+          <details class="ajuda" data-organizacao hidden>
             <summary>Sobre a captura</summary>
             <p>Os 21 pontos e suas conexões são desenhados em cada mão detectada. O vídeo é processado neste aparelho, sem gravação nem envio a servidores.</p>
           </details>
@@ -43,13 +49,13 @@
           <p class="etapa"><strong>Gestos de demonstração</strong>, não sinais oficiais de Libras.</p>
           <div class="resultado-gesto">
             <p id="gesto-previsto">Aguardando a câmera e a base de gestos.</p>
-            <div class="resumo-gesto">
+            <div class="resumo-gesto" data-organizacao hidden>
               <p>Confiança: <strong id="confianca">—</strong></p>
               <p>Palavra: <strong id="palavra-prevista">—</strong></p>
             </div>
           </div>
-          <p id="distancia-prevista"></p>
-          <p id="estado-estabilidade">Aguardando novos quadros da mão.</p>
+          <p id="distancia-prevista" data-organizacao hidden></p>
+          <p id="estado-estabilidade" data-organizacao hidden>Aguardando novos quadros da mão.</p>
           <section class="saida-frase" aria-labelledby="titulo-frase">
             <h3 id="titulo-frase">Frase acumulada</h3>
             <p id="frase-acumulada" aria-live="polite" aria-atomic="true">Nenhuma palavra adicionada.</p>
@@ -59,6 +65,10 @@
             </div>
             <p id="estado-fala" role="status">Consultando a voz pt-BR do aparelho…</p>
           </section>
+          <p data-visualizacao>Mantenha a mão no enquadramento até a palavra aparecer. Retire a mão ou mude de gesto para continuar.</p>
+          <p id="orientacao-visualizacao" class="etapa" data-visualizacao>Preparando os gestos disponíveis…</p>
+          <p id="aviso-visualizacao" role="status" data-visualizacao></p>
+          <div id="organizacao-gestos" data-organizacao hidden>
           <label for="modo-gestos" hidden>Modo</label>
           <select id="modo-gestos" hidden>
             <option value="uso" selected>Usar — montar frase</option>
@@ -66,8 +76,8 @@
             <option value="coleta">Coletar exemplos</option>
             <option value="avaliacao">Avaliação</option>
           </select>
-          <div class="abas-gestos" role="tablist" aria-label="Modo de reconhecimento">
-            <button id="aba-uso" type="button" role="tab" aria-selected="true" aria-controls="painel-uso">Usar</button>
+          <div class="abas-gestos" role="tablist" aria-label="Ferramentas de organização">
+            <button id="aba-uso" type="button" role="tab" aria-selected="true" aria-controls="painel-uso">Simular uso</button>
             <button id="aba-teste" type="button" role="tab" aria-selected="false" aria-controls="painel-teste" tabindex="-1">Teste</button>
             <button id="aba-coleta" type="button" role="tab" aria-selected="false" aria-controls="painel-coleta" tabindex="-1">Coleta</button>
             <button id="aba-avaliacao" type="button" role="tab" aria-selected="false" aria-controls="painel-avaliacao" tabindex="-1">Avaliação</button>
@@ -171,6 +181,7 @@
               <p>Os três gestos são associações de demonstração, não sinais oficiais de Libras. Não há validação linguística registrada nesta entrega; o README tem campos para responsável, data e escopo da revisão.</p>
               <p>A síntese lê a frase quando você clica em Falar frase. A confiança representa votos do KNN, não a probabilidade de acerto. A captura e a classificação são locais; não há um modo de tradução online pelo serviço VLibras.</p>
             </details>
+          </div>
           </div>
         </section>
       </div>

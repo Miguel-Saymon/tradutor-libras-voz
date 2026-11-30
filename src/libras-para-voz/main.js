@@ -52,6 +52,8 @@ const coleta = criarColeta(document, {
   parametros,
   aoConfigurar(config) {
     configAtual = config
+    document.querySelector('#orientacao-visualizacao').textContent = `Use a mão ${config.mao === 'Right' ? 'direita' : 'esquerda'}. ` +
+      config.gestos.map(g => `${g.nome} → “${g.palavra}”`).join('; ') + '.'
     fluxo = criarFluxoGestos(config, parametros)
     avaliacao.configurar(config)
     limparFrase.disabled = false
@@ -62,6 +64,8 @@ const coleta = criarColeta(document, {
     document.querySelector('#bloco-gestos').setAttribute('data-modo', novo)
   },
   aoBase(base, config) {
+    document.querySelector('#aviso-visualizacao').textContent = config.gestos.every(g => base.exemplos.some(e => e.gesto === g.id))
+      ? '' : 'Os gestos ainda precisam de exemplos. Peça ao responsável para preparar a base na área Organização.'
     // Identificador da base no relatório, sem exportar os vetores de treinamento.
     let hash = 2166136261
     for (const letra of JSON.stringify(base)) hash = Math.imul(hash ^ letra.charCodeAt(0), 16777619)
@@ -88,6 +92,13 @@ const coleta = criarColeta(document, {
       : progresso.quadros >= progresso.necessarios ? 'Gesto mantido. Faça outro gesto ou retire a mão para repetir.'
       : `Estabilizando: ${progresso.quadros} de ${progresso.necessarios} quadros.`
   },
+})
+
+coleta.pronto.then(() => {
+  if (!configAtual) {
+    document.querySelector('#orientacao-visualizacao').textContent = ''
+    document.querySelector('#aviso-visualizacao').textContent = 'Não foi possível preparar os gestos. Recarregue a página ou peça ajuda ao responsável pela organização.'
+  }
 })
 
 falarFrase.addEventListener('click', () => saidaVoz.falar())

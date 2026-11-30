@@ -7,11 +7,16 @@
     <link rel="stylesheet" href="/src/comum/estilos.css">
     <link rel="stylesheet" href="/src/comum/layout-traducao.css">
     <link rel="stylesheet" href="./estilos.css">
-    <script type="module" src="./main.js"></script>
-    <script type="module" src="./avatar.js"></script>
+    <link rel="stylesheet" href="/src/comum/areas.css">
+    <script type="module" src="./entrada.js"></script>
   </head>
-  <body>
+  <body data-area-pendente>
     <main class="pagina-traducao">
+      <nav class="navegacao-areas" aria-label="Área do site">
+        <a data-nav-visualizacao href="%BASE_URL%">Visualização</a>
+        <a data-nav-organizacao href="%BASE_URL%src/organizacao/">Organização</a>
+        <button type="button" data-sair-organizacao data-organizacao hidden>Sair</button>
+      </nav>
       <header class="cabecalho-traducao">
         <h1 class="placas"><span class="placa-voz">Voz</span><span class="placa-seta">→</span><span class="placa-libras">Libras</span></h1>
         <a class="voltar" href="%BASE_URL%">Voltar ao início</a>
@@ -35,7 +40,7 @@
                 <p class="rotulo-texto">Final</p>
                 <p id="final" aria-live="polite"></p>
               </section>
-              <section aria-labelledby="titulo-glosa">
+              <section aria-labelledby="titulo-glosa" data-organizacao hidden>
                 <h3 id="titulo-glosa">Glosa</h3>
                 <p id="glosa" aria-live="polite"></p>
                 <p class="nota-glosa">Glosa didática: não representa expressão facial nem uso do espaço. O VLibras executa a glosa local, sem nova tradução.</p>
@@ -54,7 +59,8 @@
               <button type="button" data-frase="sim">sim</button>
               <button type="button" data-frase="não">não</button>
             </div>
-            <p class="nota-glosa">Vocabulário didático e reserva limitados. O modo de tradução online pelo serviço VLibras não foi implementado.</p>
+            <p class="nota-glosa" data-organizacao hidden>Vocabulário didático e reserva limitados. O modo de tradução online pelo serviço VLibras não foi implementado.</p>
+            <p class="nota-glosa" data-visualizacao>Sinalização por regras didáticas, com vocabulário limitado.</p>
           </div>
         </section>
         <section class="painel painel-libras bloco-fixo bloco-avatar" aria-labelledby="titulo-sinal">

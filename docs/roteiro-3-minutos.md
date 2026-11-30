@@ -4,6 +4,8 @@ Use somente **bom dia**, **tudo bem?**, **mão aberta**, **punho fechado** e **i
 
 ## Preparação fora do cronômetro
 
+Com as áreas separadas, faça a preparação técnica pela aba **Organização** (senha `admin`). Para este roteiro que mostra a glosa, use **Organização → Voz e sinalização** em Voz → Libras. Para Libras → Voz, use a **Visualização** padrão; o modo Usar já está ativo. Os ajustes em memória da organização não são compartilhados entre páginas: salve base/parâmetros no projeto antes do ensaio. A tela de entrada para o público permanece Visualização.
+
 - Complete o [checklist pré-apresentação](checklist-pre-apresentacao.md) no aparelho e na rede que serão usados.
 - Deixe três abas abertas: Voz → Libras normal; Libras → Voz; Voz → Libras com `?avatar=falha`. Deixe a gravação de reserva aberta em um reprodutor local, pausada.
 - Ensaie as duas frases e os três gestos. Carregue o avatar uma vez e teste câmera e áudio antes da plateia chegar. Ao trocar de aba, a câmera é pausada; inicie-a novamente no momento indicado.

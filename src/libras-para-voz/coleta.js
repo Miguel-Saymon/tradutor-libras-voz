@@ -73,7 +73,7 @@ export function criarColeta(raiz = document, {
   }
   function prever() {
     if (ocupado || !base) return
-    if (modo.value === 'coleta') { mostrarPrevisao('Selecione Testar ou Usar para classificar.'); return }
+    if (modo.value === 'coleta') { mostrarPrevisao('Selecione Teste ou Simular uso para classificar.'); return }
     if (!vetor) { mostrarPrevisao('Mostre a mão configurada para testar.'); return }
     if (!config.gestos.every(g => base.exemplos.some(e => e.gesto === g.id))) {
       mostrarPrevisao('Grave pelo menos um exemplo de cada gesto.'); return

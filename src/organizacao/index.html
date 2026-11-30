@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Organização | Tradutor Libras e Voz</title>
+    <link rel="stylesheet" href="/src/comum/estilos.css">
+    <link rel="stylesheet" href="/src/comum/areas.css">
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <main class="pagina-organizacao">
+      <nav class="navegacao-areas" aria-label="Área do site">
+        <a href="%BASE_URL%">Visualização</a>
+        <a href="%BASE_URL%src/organizacao/" aria-current="page">Organização</a>
+        <button id="sair-organizacao" type="button" data-sair-organizacao hidden>Sair</button>
+      </nav>
+      <section id="acesso-organizacao" class="acesso-organizacao" aria-labelledby="titulo-acesso">
+        <h1 id="titulo-acesso">Organização</h1>
+        <p>Entre para preparar os gestos, testar o reconhecimento e ajustar a demonstração.</p>
+        <form id="formulario-acesso">
+          <label for="senha">Senha</label>
+          <input id="senha" name="senha" type="password" autocomplete="current-password" required aria-describedby="erro-acesso">
+          <p id="erro-acesso" role="alert"></p>
+          <button type="submit">Entrar</button>
+        </form>
+        <a class="voltar" href="%BASE_URL%">Voltar à visualização</a>
+      </section>
+      <section id="painel-organizacao" aria-labelledby="titulo-organizacao" hidden>
+        <h1 id="titulo-organizacao">Preparar a <span class="grifo grifo-libras">demonstração</span></h1>
+        <p>Coleta, testes e ajustes ficam aqui. A visualização permanece dedicada a usar o tradutor.</p>
+        <div class="ferramentas-organizacao">
+          <a class="ferramenta" href="%BASE_URL%src/libras-para-voz/?area=organizacao">
+            <h2>Gestos de demonstração</h2>
+            <p>Coletar e importar exemplos, testar, avaliar e ajustar o reconhecimento de formas estáticas.</p>
+          </a>
+          <a class="ferramenta" href="%BASE_URL%src/voz-para-libras/?area=organizacao">
+            <h2>Voz e sinalização</h2>
+            <p>Conferir o texto, a glosa didática e a reprodução do avatar.</p>
+          </a>
+          <a class="ferramenta" href="%BASE_URL%src/laboratorio-sinais/">
+            <h2>Laboratório de movimentos</h2>
+            <p>Área experimental para coletar e testar sequências de mão: oi, tchau, sim e não.</p>
+          </a>
+        </div>
+        <p class="nota-organizacao">Exporte exemplos e resultados antes de sair de uma ferramenta. Os ajustes em memória não são salvos automaticamente.</p>
+      </section>
+    </main>
+  </body>
+</html>

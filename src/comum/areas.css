@@ -1,0 +1,50 @@
+/* As mesmas cores e formas retas das telas de tradução. */
+[hidden] { display: none !important; }
+[data-area-pendente] main { visibility: hidden; }
+.navegacao-areas { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; border-bottom: 1px solid var(--linha); margin-bottom: 1.25rem; }
+.navegacao-areas a, .navegacao-areas button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .6rem 1rem; color: var(--tinta-suave); background: transparent; border: 0; border-bottom: 3px solid transparent; font: inherit; text-decoration: none; cursor: pointer; }
+.navegacao-areas [aria-current="page"] { color: var(--tinta); font-weight: 700; border-bottom-color: var(--libras); }
+.navegacao-areas a:hover, .navegacao-areas button:hover { color: var(--tinta); background: var(--libras-clara); }
+.navegacao-areas [data-sair-organizacao] { margin-left: auto; font-size: .875rem; }
+.navegacao-areas :focus-visible, .pagina-organizacao :focus-visible { outline: 3px solid var(--libras); outline-offset: 3px; }
+.pagina-inicial { max-width: 70rem; }
+.pagina-inicial .titulo-grifado { animation: none; }
+.pagina-inicial .grifo { animation: none; }
+.pagina-inicial .introducao { color: var(--tinta-suave); }
+.pagina-inicial .cartao { min-height: 12rem; }
+.pagina-inicial .limites { margin-top: 2rem; max-width: 75ch; }
+.pagina-organizacao { max-width: 70rem; }
+.acesso-organizacao { max-width: 25rem; margin: clamp(1rem, 6vh, 4rem) auto; padding-top: 1.5rem; border-top: 6px solid var(--voz); }
+.acesso-organizacao h1 { font-size: 2rem; }
+.acesso-organizacao p { color: var(--tinta-suave); }
+.acesso-organizacao form { display: grid; gap: .75rem; margin: 1.5rem 0 1rem; }
+.acesso-organizacao label { font-weight: 700; }
+.acesso-organizacao input { width: 100%; min-height: 48px; font: inherit; padding: .65rem .8rem; color: var(--tinta); border: 1px solid var(--linha); border-bottom: 2px solid var(--tinta); background: var(--papel); border-radius: 0; }
+.acesso-organizacao button { min-height: 48px; font: inherit; font-weight: 700; border: 2px solid var(--libras); background: var(--libras); color: white; cursor: pointer; }
+.acesso-organizacao button:hover { background: var(--tinta); border-color: var(--tinta); }
+.acesso-organizacao #erro-acesso { min-height: 1.5em; color: #9c2020; margin: 0; font-size: .9rem; }
+.ferramentas-organizacao { display: grid; gap: 1rem; margin-top: 2rem; }
+.ferramenta { display: block; color: var(--tinta); text-decoration: none; padding: 1.25rem; background: var(--libras-clara); border-left: 4px solid var(--libras); }
+.ferramenta:nth-child(2) { background: var(--voz-clara); border-left-color: var(--voz); }
+.ferramenta:nth-child(3) { background: #eef4f1; border-left-color: var(--ponte); }
+.ferramenta h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+.ferramenta p { margin: 0; }
+.ferramenta:hover h2 { text-decoration: underline; }
+.nota-organizacao { color: var(--tinta-suave); font-size: .85rem; }
+/* Os módulos continuam encontrando os mesmos IDs; só a apresentação muda. */
+#organizacao-gestos { min-height: 0; display: flex; flex-direction: column; }
+#organizacao-gestos .area-rolavel { flex: 1 1 15rem; }
+[data-area="organizacao"] .bloco-gestos:not([data-modo="uso"]) .saida-frase { display: none; }
+[data-area="visualizacao"] .bloco-gestos { max-height: none; }
+[data-area="visualizacao"] .camadas { grid-template-columns: minmax(0, 1fr); }
+[data-area="visualizacao"] #frase-acumulada { font-size: 1.35rem; padding-block: .25rem; }
+[data-area="visualizacao"] .saida-frase { border-bottom: 0; }
+@media (min-width: 48rem) {
+  .bloco-com-rolagem { max-height: calc(100dvh - 13rem); }
+  [data-area="visualizacao"] .enquadramento video { max-height: clamp(14rem, calc(100dvh - 22rem), 30rem); }
+  [data-area="organizacao"] .enquadramento video { max-height: clamp(12rem, calc(100dvh - 31rem), 24rem); }
+}
+@media (max-width: 47.999rem) {
+  .navegacao-areas a, .navegacao-areas button { padding-inline: .65rem; }
+  .pagina-organizacao, .pagina-inicial { padding: 1rem; }
+}

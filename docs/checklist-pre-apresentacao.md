@@ -2,6 +2,8 @@
 
 Execute no **mesmo aparelho, navegador, projetor/saída de áudio e rede** da apresentação. Reserve tempo para isso antes dos três minutos. Use o [roteiro cronometrado](roteiro-3-minutos.md) e o [aceite de Voz → Libras](aceite-voz-para-libras.md).
 
+Após a separação das áreas: faça coleta, testes, avaliação e ajustes em **Organização**, com a senha `admin`. Exporte e salve as configurações/bases no projeto antes de navegar para a **Visualização**, que é a entrada padrão. Na visualização, Libras → Voz já usa o modo de montagem de frase, sem os controles técnicos. Para mostrar a glosa no roteiro, abra previamente Organização → Voz e sinalização. O acesso é só uma barreira de interface, não proteção de dados publicados.
+
 ## Antes de sair para o local
 
 - [ ] A versão publicada corresponde ao código que será demonstrado. O link foi aberto em uma janela nova e no celular, sem depender de uma aba antiga em cache.

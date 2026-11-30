@@ -4,6 +4,8 @@ Objetivo: verificar texto → glosa → sinalização com o avatar normal e com 
 
 ## Preparação e endereços
 
+**Áreas separadas:** a glosa didática agora aparece em Organização → Voz e sinalização, após entrar com `admin`. Para conferir as três camadas deste aceite, use `?area=organizacao` no endereço normal e `?area=organizacao&avatar=falha` no de reserva. Primeiro entre pela página de organização; as instruções de retorno após login não conservam parâmetros extras de simulação. A visualização pública continua usando o mesmo fluxo, apenas sem mostrar a glosa. Confira também seus atalhos e vídeos sem `area=organizacao`.
+
 1. Use esta versão do projeto. No notebook, execute `npm install` (se necessário) e `npm run dev`; abra o endereço exibido pelo Vite e entre em **Voz → Libras**.
 2. Sem base personalizada, os endereços locais são:
    - Normal: `http://localhost:5173/src/voz-para-libras/`

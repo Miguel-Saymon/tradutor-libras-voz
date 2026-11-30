@@ -10,6 +10,7 @@ export default defineConfig({
         fileURLToPath(new URL('./src/voz-para-libras/index.html', import.meta.url)),
         fileURLToPath(new URL('./src/libras-para-voz/index.html', import.meta.url)),
         fileURLToPath(new URL('./src/laboratorio-sinais/index.html', import.meta.url)),
+        fileURLToPath(new URL('./src/organizacao/index.html', import.meta.url)),
       ],
     },
   },

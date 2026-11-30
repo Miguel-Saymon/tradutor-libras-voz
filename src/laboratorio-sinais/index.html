@@ -9,10 +9,16 @@
     <link rel="stylesheet" href="/src/comum/estilos.css">
     <link rel="stylesheet" href="/src/comum/layout-traducao.css">
     <link rel="stylesheet" href="./estilos.css">
-    <script type="module" src="./main.js"></script>
+    <link rel="stylesheet" href="/src/comum/areas.css">
+    <script type="module" src="./entrada.js"></script>
   </head>
-  <body>
+  <body data-area-pendente>
     <main class="pagina-traducao">
+      <nav class="navegacao-areas" aria-label="Área do site">
+        <a data-nav-visualizacao href="%BASE_URL%">Visualização</a>
+        <a data-nav-organizacao href="%BASE_URL%src/organizacao/">Organização</a>
+        <button type="button" data-sair-organizacao data-organizacao hidden>Sair</button>
+      </nav>
       <header class="cabecalho-traducao">
         <h1 class="placas"><span class="placa-libras">Sinais</span><span class="placa-seta">→</span><span class="placa-voz">Voz</span></h1>
         <a class="voltar" href="%BASE_URL%">Voltar ao início</a>

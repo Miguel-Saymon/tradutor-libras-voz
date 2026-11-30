@@ -15,6 +15,18 @@ A saída de voz está implementada: **Falar frase** lê o texto acumulado em pt-
 
 As alterações da entrega devem ser publicadas antes de avaliar o link do GitHub Pages. Um build local aprovado não prova que a versão publicada já foi atualizada.
 
+## Visualização e organização
+
+A primeira aba, **Visualização**, é sempre a entrada padrão, inclusive depois de usar a organização. Ela permite escolher Voz → Libras ou Libras → Voz. Não exige senha.
+
+- **Voz → Libras:** microfone, digitação, atalhos, texto reconhecido e avatar/vídeo. A glosa continua sendo calculada, mas seu painel didático fica na organização.
+- **Libras → Voz:** câmera, gesto reconhecido, frase acumulada, Falar frase e Limpar frase. O modo Usar é selecionado automaticamente. Pontos, FPS, confiança, coleta, avaliação e parâmetros ficam fora dessa visualização.
+- **Organização:** abra a segunda aba e digite **`admin`**. O painel oferece Gestos de demonstração (coleta, teste, avaliação, ajustes e simulação de uso), Voz e sinalização (incluindo glosa) e o Laboratório de movimentos experimental. O laboratório possui 100 exemplos, 25 para cada classe oi, tchau, sim e não; isso não comprova precisão em pessoas novas.
+
+A sessão usa `sessionStorage`, acompanha a navegação na mesma aba e é removida pelo botão **Sair**. Abertura direta de uma ferramenta organizacional sem sessão retorna ao formulário de acesso. A interface exige armazenamento do navegador para esse acesso. Exporte exemplos/resultados e copie parâmetros antes de navegar para outra página: os dados em memória de uma ferramenta não são transferidos automaticamente para a visualização nem salvos no servidor.
+
+**Limite da senha:** trata-se de uma barreira de interface de um site estático, não autenticação segura. A senha está no código e os arquivos publicados continuam públicos. Não guardar dados confidenciais nessa área. Não há backend, contas de usuário ou novo serviço externo.
+
 ## Limitações e escopo
 
 - **Vocabulário fechado:** o classificador reconhece somente as classes da base. A glosa usa um vocabulário didático limitado e soletra palavras não cobertas; isso não equivale a traduzir português livre. A reserva MP4 cobre apenas as frases de `frases.json`.
@@ -35,11 +47,13 @@ npm test
 npm run dev
 ```
 
-Abra o endereço exibido pelo Vite no navegador, normalmente `http://localhost:5173/`. As três páginas são:
+Abra o endereço exibido pelo Vite no navegador, normalmente `http://localhost:5173/`. As três páginas da visualização são:
 
 - `/` — início;
 - `/src/voz-para-libras/`;
 - `/src/libras-para-voz/`.
+
+Organização: `/src/organizacao/`. As ferramentas das duas direções usam seus endereços existentes com `?area=organizacao`. O laboratório fica em `/src/laboratorio-sinais/` e exige a mesma sessão de organização. O build agora inclui cinco páginas HTML; todos esses endereços preservam o prefixo do GitHub Pages.
 
 Para a apresentação local:
 
@@ -53,7 +67,7 @@ No celular, use o site atualizado em HTTPS. HTTP pelo IP do notebook não habili
 
 ## Voz → Libras
 
-Microfone, campo de texto e atalhos passam pelo mesmo fluxo. O texto normalizado aparece na tela, a glosa didática é montada localmente e o avatar sinaliza em sequência.
+Microfone, campo de texto e atalhos passam pelo mesmo fluxo. O texto normalizado aparece na tela, a glosa didática é montada localmente e o avatar sinaliza em sequência. Para inspecionar a glosa na tela, entre em Organização → Voz e sinalização.
 
 | Entrada do demo | Texto normalizado | Glosa na tela | Sequência enviada ao player |
 | --- | --- | --- | --- |
@@ -87,6 +101,8 @@ A base atual usa a mão **direita** e contém **947 exemplos**: 308 de mão aber
 O MediaPipe detecta até duas mãos, mas o classificador utiliza somente a mão selecionada por `mao` em `public/gestos-config.json`. A normalização usa worldLandmarks: subtrai o pulso, divide pela distância pulso–base do dedo médio e achata as coordenadas em 63 números. Somente vetores são coletados; a avaliação exporta apenas resultados, não imagens nem vetores.
 
 ### Usar, coletar, testar e avaliar
+
+Usar é o padrão da visualização. Para os demais modos, entre em **Organização → Gestos de demonstração**. Essa ferramenta abre em Teste; **Simular uso** permite conferir a montagem da frase dentro da organização.
 
 - **Usar:** gestos estáveis acrescentam uma palavra por aceitação. Segurar a mesma pose não a repete continuamente. Clique em **Falar frase** para ler e **Limpar frase** para apagar.
 - **Coleta:** selecione a classe, varie posição/ângulo/luz e clique em **Gravar exemplo**. Exporte `gestos.json` antes de fechar. A importação substitui a base em memória; não publica o arquivo.
@@ -171,7 +187,7 @@ npm run build
 
 O conjunto automatizado cobre contrato de voz/barramento, normalização, reconhecimento, glosa, avatar/reserva, câmera, KNN, rejeição, estabilidade, frase, avaliação e disponibilidade de voz. O roteiro manual permanece necessário para o aceite em hardware real.
 
-Nesta revisão, **172 testes em 18 arquivos passaram**, e o build com o prefixo `/tradutor-libras-voz/` passou. As três páginas foram conferidas em 1366×768 e 390×844; os **75 arquivos de public/** foram comparados com suas cópias em dist e preservados integralmente. Essa verificação foi local, não um deploy.
+Na separação entre visualização e organização, **226 testes em 24 arquivos passaram**, e o build com o prefixo `/tradutor-libras-voz/` passou. A navegação, o acesso com senha, saída, retorno por histórico, abertura direta e layout foram conferidos em 1366×768 e 390×844. Os recursos de public não foram alterados. Essa verificação foi local, não um deploy. A revisão anterior em `docs/revisao-final.md` registra especificamente o commit citado no próprio relatório.
 
 ## Publicar e conferir no GitHub Pages
 
@@ -189,6 +205,8 @@ Para um repositório publicado em `/tradutor-libras-voz/`, confira:
 - [ ] **MediaPipe:** `mediapipe/hand_landmarker.task`, todos os JS/WASM da pasta `mediapipe/wasm/` e `mediapipe/LICENSE` estão presentes. WASM não pode receber uma página HTML de 404.
 - [ ] **Prefixo e recursos:** no Network, recursos usam o prefixo do repositório, sem referências quebradas à raiz do domínio. Não procure `/public/` na URL: o conteúdo é publicado diretamente.
 - [ ] **Aparelhos:** confira notebook e celular, permissões, áudio pt-BR, luz, layout e links Voltar ao início. Um build aprovado não substitui essas verificações.
+- [ ] **Separação:** a raiz abre Visualização. Sem sessão, os endereços organizacionais mostram o formulário; senha errada não abre as ferramentas. `admin` abre o painel, Sair encerra a sessão e voltar pelo histórico não reabre a organização sem acesso.
+- [ ] **Organização:** `/tradutor-libras-voz/src/organizacao/` e os links para as três ferramentas preservam o prefixo. A glosa é inspecionada na organização; a visualização de Libras → Voz não mostra coleta, parâmetros ou avaliação.
 - [ ] **Licenças e entrega:** arquivos de licença originais acompanham os recursos. Registre as pendências de autoria/validação, versão testada e resultado do aceite.
 
 Não foram criados commit, tag ou deploy automaticamente nesta revisão. Sugestão de mensagem: **`docs: finaliza entrega com limites, gestos de demonstração e créditos`**. Tag sugerida: **`v1.0-entrega`**, apontando para o commit efetivamente revisado e publicado. A tag não altera sozinha a versão do package.json nem representa validação linguística.
