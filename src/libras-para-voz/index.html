@@ -38,21 +38,48 @@
             <p>Os 21 pontos e suas conexões são desenhados em cada mão detectada. O vídeo é processado neste aparelho, sem gravação nem envio a servidores.</p>
           </details>
         </section>
-        <section class="painel painel-voz bloco-com-rolagem bloco-gestos" aria-labelledby="titulo-reconhecimento">
-          <h2 id="titulo-reconhecimento">Gesto reconhecido</h2>
+        <section id="bloco-gestos" class="painel painel-voz bloco-com-rolagem bloco-gestos" aria-labelledby="titulo-reconhecimento">
+          <h2 id="titulo-reconhecimento">Forma de mão reconhecida</h2>
+          <p class="etapa"><strong>Gestos de demonstração</strong>, não sinais oficiais de Libras.</p>
           <div class="resultado-gesto">
-            <p id="gesto-previsto">Selecione Testar para classificar.</p>
+            <p id="gesto-previsto">Aguardando a câmera e a base de gestos.</p>
             <div class="resumo-gesto">
               <p>Confiança: <strong id="confianca">—</strong></p>
               <p>Palavra: <strong id="palavra-prevista">—</strong></p>
             </div>
           </div>
-          <label for="modo-gestos">Coleta ou teste</label>
-          <select id="modo-gestos" aria-controls="painel-coleta painel-teste">
-            <option value="coleta">Coletar</option><option value="teste">Testar</option>
+          <p id="distancia-prevista"></p>
+          <p id="estado-estabilidade">Aguardando novos quadros da mão.</p>
+          <section class="saida-frase" aria-labelledby="titulo-frase">
+            <h3 id="titulo-frase">Frase acumulada</h3>
+            <p id="frase-acumulada" aria-live="polite" aria-atomic="true">Nenhuma palavra adicionada.</p>
+            <div class="controles-frase">
+              <button id="falar-frase" type="button" class="acao-principal" disabled>Falar frase</button>
+              <button id="limpar-frase" type="button" disabled>Limpar frase</button>
+            </div>
+            <p id="estado-fala" role="status">Consultando a voz pt-BR do aparelho…</p>
+          </section>
+          <label for="modo-gestos" hidden>Modo</label>
+          <select id="modo-gestos" hidden>
+            <option value="uso" selected>Usar — montar frase</option>
+            <option value="teste">Testar — sem adicionar palavras</option>
+            <option value="coleta">Coletar exemplos</option>
+            <option value="avaliacao">Avaliação</option>
           </select>
-          <div class="area-rolavel" tabindex="0" role="region" aria-label="Controles de coleta e teste">
-            <section id="painel-coleta" aria-labelledby="titulo-coleta">
+          <div class="abas-gestos" role="tablist" aria-label="Modo de reconhecimento">
+            <button id="aba-uso" type="button" role="tab" aria-selected="true" aria-controls="painel-uso">Usar</button>
+            <button id="aba-teste" type="button" role="tab" aria-selected="false" aria-controls="painel-teste" tabindex="-1">Teste</button>
+            <button id="aba-coleta" type="button" role="tab" aria-selected="false" aria-controls="painel-coleta" tabindex="-1">Coleta</button>
+            <button id="aba-avaliacao" type="button" role="tab" aria-selected="false" aria-controls="painel-avaliacao" tabindex="-1">Avaliação</button>
+          </div>
+          <div id="controles-gestos" class="area-rolavel" tabindex="0" role="region" aria-label="Controles de uso, coleta, teste e avaliação">
+            <section id="painel-uso" role="tabpanel" aria-labelledby="aba-uso">
+              <h3 id="titulo-uso">Montar e falar</h3>
+              <p>Na configuração desta entrega: mão aberta → “aberta”; punho fechado → “fechado”; indicador para cima → “apontando”.</p>
+              <p>Mantenha cada gesto até a palavra aparecer. Segurar a mesma mão parada não repete a palavra. Retire a mão ou faça outro gesto para continuar.</p>
+              <p>Parar ou mudar de modo preserva a frase. Limpar frase apaga o texto e reinicia a detecção; se a câmera continuar ativa, novos gestos estáveis podem iniciar outra frase.</p>
+            </section>
+            <section id="painel-coleta" role="tabpanel" aria-labelledby="aba-coleta" hidden>
               <h3 id="titulo-coleta">Coletar exemplos</h3>
               <p>Usamos apenas a mão <strong id="mao-configurada">configurada</strong>, mesmo quando duas aparecem.</p>
               <label for="gesto-coleta">Gesto do exemplo</label>
@@ -75,25 +102,80 @@
                 <p>Exporte antes de fechar ou recarregar. Para usar a base automaticamente no site, copie o arquivo exportado para public/gestos.json e publique novamente.</p>
               </details>
             </section>
-            <section id="painel-teste" aria-labelledby="titulo-teste" hidden>
+            <section id="painel-teste" role="tabpanel" aria-labelledby="aba-teste" hidden>
               <h3 id="titulo-teste">Teste em tempo real</h3>
-              <label for="k-vizinhos">Número de vizinhos (k)</label>
-              <input id="k-vizinhos" type="number" min="1" max="99" step="1" value="3">
+              <p>Confira a previsão e a estabilidade. Este modo não acrescenta palavras à frase.</p>
               <details class="ajuda">
                 <summary>Confiança e avaliação</summary>
-                <p>A confiança é a proporção de votos dos vizinhos, não a probabilidade de acerto. Se houver menos exemplos que k, usamos todos os disponíveis. Uma forma desconhecida também pode receber um dos rótulos da base.</p>
+                <p>A confiança é a proporção de votos dos vizinhos, não a probabilidade de acerto. Distância acima do limite ou voto insuficiente produz “Desconhecido” e não acrescenta palavras. Formas parecidas ainda podem confundir: confira na aba Avaliação.</p>
                 <p>Para medir a precisão, faça 10 tentativas novas por gesto, sem gravá-las na base. Retire a mão e refaça a pose entre tentativas; anote os acertos por gesto.</p>
               </details>
             </section>
+            <section id="painel-avaliacao" role="tabpanel" aria-labelledby="aba-avaliacao" hidden>
+              <h3>Avaliação no aparelho</h3>
+              <label for="aparelho-avaliacao">Aparelho desta avaliação</label>
+              <select id="aparelho-avaliacao">
+                <option value="notebook">Notebook</option><option value="celular">Celular</option>
+              </select>
+              <p>Na linha desejada, clique em Iniciar, faça o gesto por pelo menos 2 segundos e clique em Registrar tentativa. Registre também os erros e as tentativas sem aceitação. A frase não é alterada neste modo.</p>
+              <p>Meta: 10 tentativas novas por linha. Gestos conhecidos: ≥ 8/10 acertos. Formas desconhecidas e transições: ≥ 9/10 sem palavras indevidas. Repita no outro aparelho, sem treinar com estas tentativas.</p>
+              <p id="estado-avaliacao" role="status">Escolha o aparelho e inicie uma tentativa.</p>
+              <p id="sequencia-avaliacao" aria-live="polite">Nenhuma aceitação nesta tentativa.</p>
+              <button id="cancelar-tentativa" type="button" disabled>Cancelar tentativa</button>
+              <div class="tabela-rolavel" tabindex="0" role="region" aria-label="Acertos por gesto e forma desconhecida">
+                <table><caption>Acertos por gesto — aparelho, parâmetros e base atuais</caption>
+                  <thead><tr><th scope="col">Forma</th><th scope="col">Acertos / tentativas</th><th scope="col">Meta</th><th scope="col">Tentativa</th></tr></thead>
+                  <tbody id="tentativas-gestos"></tbody>
+                </table>
+              </div>
+              <details class="ajuda">
+                <summary>Avaliar transições</summary>
+                <p>Inicie a linha, mantenha o primeiro gesto até ser aceito, passe ao segundo sem retirar a mão e mantenha até ser aceito. Só a sequência exata dos dois conta como acerto. Qualquer palavra extra, repetição ou ausência é erro.</p>
+                <div class="tabela-rolavel" tabindex="0" role="region" aria-label="Acertos nas transições">
+                  <table><caption>Transições — 10 tentativas por direção</caption>
+                    <thead><tr><th scope="col">Transição</th><th scope="col">Acertos / tentativas</th><th scope="col">Meta</th><th scope="col">Tentativa</th></tr></thead>
+                    <tbody id="tentativas-transicoes"></tbody>
+                  </table>
+                </div>
+              </details>
+              <h3>Matriz de confusão</h3>
+              <div class="tabela-rolavel" tabindex="0" role="region" aria-label="Matriz de confusão">
+                <table id="matriz-confusao" aria-label="Linhas: forma real; colunas: previsão aceita"></table>
+              </div>
+              <p>A matriz usa a primeira aceitação errada; caso não haja erro de classe, usa a última ou “Sem aceitação”. Repetições também falham na tabela. Transições ficam na tabela própria. O JSON contém toda a sequência aceita.</p>
+              <button id="exportar-avaliacao" type="button" disabled>Exportar resultados JSON</button>
+              <p>Resultados só em memória: exporte antes de fechar. Trocar aparelho, parâmetros ou base separa as tabelas; a exportação inclui todos os resultados da sessão. Nenhuma imagem, vídeo ou vetor é guardado na avaliação.</p>
+            </section>
+            <details class="ajuda">
+              <summary>Parâmetros do reconhecimento</summary>
+              <p id="parametros-estabilidade"></p>
+              <div class="campos-parametros">
+                <label>Número de vizinhos (k)<input id="k-vizinhos" type="number" min="1" max="99" step="1"></label>
+                <label>Quadros estáveis<input id="quadros-estaveis" type="number" min="1" max="120" step="1"></label>
+                <label>Confiança mínima (0–1)<input id="confianca-minima" type="number" min="0" max="1" step="0.01"></label>
+                <label>Distância máxima<input id="distancia-maxima" type="number" min="0" step="0.0001"></label>
+                <label>Voto mínimo (0–1)<input id="voto-minimo" type="number" min="0" max="1" step="0.01"></label>
+              </div>
+              <p id="sugestao-distancia"></p>
+              <button id="usar-limiar-sugerido" type="button" disabled>Usar limiar sugerido</button>
+              <p>Aplicação imediata: reinicia o filtro e cancela a tentativa aberta, preservando a frase. Valores inválidos mantêm o último ajuste válido. Os ajustes não são salvos ao fechar.</p>
+              <p>Para calibrar: reduza a distância em passos de 10% se V, polegar ou mão relaxada gerarem palavras. Se os gestos conhecidos ficarem abaixo de 8/10, confira enquadramento e exemplos variados antes de aumentar o limite. Mais quadros reduzem aceitações rápidas, mas aumentam a espera. Nenhum filtro garante rejeitar uma transição lenta parecida com um gesto válido.</p>
+              <button id="copiar-parametros" type="button">Copiar parâmetros</button>
+              <label for="parametros-copiaveis">Configuração para copiar</label>
+              <textarea id="parametros-copiaveis" rows="6" readonly spellcheck="false"></textarea>
+              <p id="estado-parametros" role="status"></p>
+            </details>
             <details class="ajuda">
               <summary>Sobre esta demonstração</summary>
-              <p>Colete exemplos de três formas de mão e teste o reconhecimento. As palavras são associações de demonstração, não traduções validadas de Libras. A fala automática fica para a próxima parte.</p>
+              <p>Vocabulário fechado: reconhecemos apenas as formas de mão estáticas da base. Iluminação ruim, enquadramento e formas parecidas podem causar erros; a rejeição de “desconhecido” não elimina todos eles.</p>
+              <p>Os três gestos são associações de demonstração, não sinais oficiais de Libras. Não há validação linguística registrada nesta entrega; o README tem campos para responsável, data e escopo da revisão.</p>
+              <p>A síntese lê a frase quando você clica em Falar frase. A confiança representa votos do KNN, não a probabilidade de acerto. A captura e a classificação são locais; não há um modo de tradução online pelo serviço VLibras.</p>
             </details>
           </div>
         </section>
       </div>
       <footer class="rodape-traducao">
-        <p class="etapa">Demonstração acadêmica · Etapa 5 — parte 2</p>
+        <p class="etapa">Demonstração acadêmica · Formas de mão → texto → voz</p>
       </footer>
     </main>
   </body>

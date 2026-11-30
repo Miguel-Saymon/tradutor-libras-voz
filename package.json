@@ -10,6 +10,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "apresentar": "vite build --base=/ && vite preview --base=/ --host 127.0.0.1 --port 4173 --strictPort",
     "test": "vitest run",
     "preparar:maos": "node scripts/preparar-maos.mjs"
   },

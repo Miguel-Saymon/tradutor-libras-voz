@@ -59,7 +59,7 @@ it('avisa se o MP4 falha e aceita nova tentativa, ignorando eventos antigos', ()
   enviar('bom dia')
   const anterior = area.video
   anterior.onerror()
-  expect(legenda.textContent).toContain('bom-dia.mp4')
+  expect(legenda.textContent).toBe('sinal ainda não disponível')
   expect(repetir.disabled).toBe(true)
   enviar('tudo bem')
   anterior.onended()

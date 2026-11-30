@@ -8,6 +8,9 @@ const legenda = document.querySelector('#legenda-sinal')
 const aviso = document.querySelector('#aviso-avatar')
 const repetir = document.querySelector('#repetir-sinal')
 const painelGlosa = document.querySelector('#glosa')
+// Gancho de aceite: força o mesmo caminho de reserva de uma falha real,
+// sem inicializar Unity/WebGL. Remova o parâmetro e recarregue para usar VLibras.
+const simularFalha = new URLSearchParams(globalThis.location?.search || '').get('avatar') === 'falha'
 const fila = []
 let avatar
 let planoB
@@ -33,6 +36,7 @@ async function enviar(texto) {
       continue
     }
     try {
+      if (simularFalha) throw new Error('Falha do avatar simulada para aceite.')
       aviso.textContent = avatar ? '' : 'Carregando o avatar VLibras…'
       avatar ??= criarAvatar(area)
       legenda.textContent = frase
@@ -44,7 +48,8 @@ async function enviar(texto) {
       if (geracao !== sessao) return
       avatar?.fechar()
       avatar = null
-      aviso.textContent = 'VLibras indisponível. Usando os vídeos de reserva.'
+      area.hidden = true
+      aviso.textContent = 'usando vídeos de reserva'
       planoB = criarPlanoB()
       planoB(frase)
       for (const proxima of fila.splice(0)) planoB(proxima.texto)

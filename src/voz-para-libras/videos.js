@@ -64,7 +64,7 @@ export function criarPlanoB() {
         if (atual !== video) return
         atual = null
         area.replaceChildren()
-        legenda.textContent = 'Vídeo de “' + frase + '” indisponível (' + arquivo + ').'
+        legenda.textContent = 'sinal ainda não disponível'
         ultimaEntrada = ''
         fila.shift()
         tocarProximo()

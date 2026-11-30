@@ -1,7 +1,101 @@
 import { criarCamera } from './camera.js'
 import { criarColeta } from './coleta.js'
+import { criarFluxoGestos } from './fluxo.js'
+import { criarSaidaVoz } from './saida-voz.js'
+import { CONFIGURACAO_RECONHECIMENTO } from './configuracao.js'
+import { criarAjustes } from './ajustes.js'
+import { criarTelaAvaliacao } from './avaliacao-tela.js'
+import { EVENTOS, ouvir } from '../comum/contrato.js'
+import { EVENTO_FRASE_ALTERADA } from './frase.js'
 
-const coleta = criarColeta()
+const fraseVisivel = document.querySelector('#frase-acumulada')
+const falarFrase = document.querySelector('#falar-frase')
+const limparFrase = document.querySelector('#limpar-frase')
+const estadoFala = document.querySelector('#estado-fala')
+const estabilidade = document.querySelector('#estado-estabilidade')
+const modo = document.querySelector('#modo-gestos')
+let fluxo = null
+let configAtual = null
+const parametros = { ...CONFIGURACAO_RECONHECIMENTO }
+const avaliacao = criarTelaAvaliacao({
+  obterParametros: () => ({ ...parametros }),
+  reiniciarFiltro: () => coleta.limpar('tentativa'),
+})
+const ajustes = criarAjustes(parametros, () => {
+  fluxo?.configurar(parametros)
+  coleta.limpar('parametros')
+  avaliacao.cancelar()
+})
+
+const saidaVoz = criarSaidaVoz({
+  lerTexto: () => fluxo?.texto() || '',
+  falarTexto: () => fluxo?.falar(),
+  aoEstado: ({ podeFalar, mensagem }) => {
+    falarFrase.disabled = !podeFalar
+    estadoFala.textContent = mensagem
+  },
+})
+
+// O barramento atualiza a interface; só fluxo.js acrescenta palavras à frase.
+ouvir(EVENTO_FRASE_ALTERADA, ({ texto }) => {
+  fraseVisivel.textContent = texto || 'Nenhuma palavra adicionada.'
+  saidaVoz.atualizar()
+})
+ouvir(EVENTOS.GESTO_RECONHECIDO, aceito => {
+  const { gesto } = aceito
+  avaliacao.aceitar(aceito)
+  const nome = configAtual?.gestos.find(g => g.id === gesto)?.nome || gesto
+  estabilidade.textContent = modo.value === 'uso' ? `Gesto aceito: ${nome}.` : `Gesto estável no teste: ${nome}. A frase não foi alterada.`
+})
+
+const coleta = criarColeta(document, {
+  parametros,
+  aoConfigurar(config) {
+    configAtual = config
+    fluxo = criarFluxoGestos(config, parametros)
+    avaliacao.configurar(config)
+    limparFrase.disabled = false
+  },
+  aoModo(novo) {
+    fluxo?.definirModo(novo); avaliacao.definirModo(novo)
+    document.querySelector('#controles-gestos').scrollTop = 0
+    document.querySelector('#bloco-gestos').setAttribute('data-modo', novo)
+  },
+  aoBase(base, config) {
+    // Identificador da base no relatório, sem exportar os vetores de treinamento.
+    let hash = 2166136261
+    for (const letra of JSON.stringify(base)) hash = Math.imul(hash ^ letra.charCodeAt(0), 16777619)
+    avaliacao.definirBase({ assinatura: (hash >>> 0).toString(16), exemplos: base.exemplos.length,
+      porGesto: Object.fromEntries(config.gestos.map(g => [g.id, base.exemplos.filter(e => e.gesto === g.id).length])) })
+    ajustes.definirBase(base, config)
+  },
+  aoReiniciar(motivo) {
+    fluxo?.reiniciar()
+    avaliacao.observar(null)
+    if (motivo !== 'ausencia') avaliacao.cancelar()
+    estabilidade.textContent = 'Aguardando novos quadros da mão.'
+    if (motivo !== 'ausencia') saidaVoz.cancelar()
+  },
+  aoQuadro(previsao) {
+    if (!fluxo) return
+    avaliacao.observar(previsao)
+    const aceito = fluxo.receber(previsao)
+    if (aceito) return // O evento do filtro já apresentou a aceitação.
+    const progresso = fluxo.estado()
+    estabilidade.textContent = !previsao ? 'Aguardando uma previsão válida.'
+      : previsao.gesto === 'desconhecido' ? 'Forma desconhecida: nenhuma palavra adicionada.'
+      : !progresso.quadros ? 'Confiança insuficiente. Mantenha o gesto no enquadramento.'
+      : progresso.quadros >= progresso.necessarios ? 'Gesto mantido. Faça outro gesto ou retire a mão para repetir.'
+      : `Estabilizando: ${progresso.quadros} de ${progresso.necessarios} quadros.`
+  },
+})
+
+falarFrase.addEventListener('click', () => saidaVoz.falar())
+limparFrase.addEventListener('click', () => {
+  fluxo?.limpar()
+  coleta.limpar('limpeza')
+  saidaVoz.cancelar('Frase limpa. Faça um gesto estável para começar outra.')
+})
 
 const video = document.querySelector('#camera')
 const canvas = document.querySelector('#pontos')
@@ -19,7 +113,7 @@ function encerrar(mensagem = 'Câmera parada.') {
   rastreador?.parar()
   rastreador = null
   camera.parar()
-  coleta.limpar()
+  coleta.limpar('camera')
   fps.textContent = '0'
   maos.textContent = '0'
   iniciar.disabled = false

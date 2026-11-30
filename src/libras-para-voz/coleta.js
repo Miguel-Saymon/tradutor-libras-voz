@@ -1,5 +1,6 @@
 import { NORMALIZACAO, vetorDaMao } from './normalizacao.js'
 import { classificar, vetorValido } from './knn.js'
+import { CONFIGURACAO_RECONHECIMENTO } from './configuracao.js'
 
 export const LIMITE_EXEMPLOS = 5000
 
@@ -9,7 +10,7 @@ export function validarConfig(config) {
   }
   const ids = new Set()
   const gestos = config.gestos.map(g => {
-    if (!g || typeof g.id !== 'string' || !/^[a-z0-9-]+$/.test(g.id) || ids.has(g.id) ||
+    if (!g || typeof g.id !== 'string' || g.id === 'desconhecido' || !/^[a-z0-9-]+$/.test(g.id) || ids.has(g.id) ||
         ![g.nome, g.palavra, g.instrucao].every(s => typeof s === 'string' && s.trim().length > 0 && s.length <= 200)) {
       throw new Error('Cada gesto precisa de id único, nome, palavra e instrucao válidos.')
     }
@@ -41,7 +42,10 @@ export function validarBase(dados, config) {
   return { ...criarBase(config.mao), exemplos }
 }
 
-export function criarColeta(raiz = document) {
+export function criarColeta(raiz = document, {
+  aoConfigurar = () => {}, aoQuadro = () => {}, aoReiniciar = () => {}, aoModo = () => {},
+  aoBase = () => {}, parametros = CONFIGURACAO_RECONHECIMENTO,
+} = {}) {
   const el = id => raiz.querySelector(`#${id}`)
   const seletor = el('gesto-coleta'), gravar = el('gravar-exemplo'), importar = el('importar-gestos')
   const exportar = el('exportar-gestos'), modo = el('modo-gestos'), k = el('k-vizinhos')
@@ -49,6 +53,7 @@ export function criarColeta(raiz = document) {
   let config = null, base = null, vetor = null, ocupado = true, expiracao = null
   let instanteVetor = 0
   const contadores = new Map()
+  k.value = String(parametros.k)
 
   function aviso(texto) { mensagem.textContent = texto }
   function atualizarControles() {
@@ -64,27 +69,35 @@ export function criarColeta(raiz = document) {
     previsto.textContent = texto
     confianca.textContent = '—'
     el('palavra-prevista').textContent = '—'
+    el('distancia-prevista').textContent = ''
   }
   function prever() {
     if (ocupado || !base) return
-    if (modo.value !== 'teste') { mostrarPrevisao('Selecione Testar para classificar.'); return }
+    if (modo.value === 'coleta') { mostrarPrevisao('Selecione Testar ou Usar para classificar.'); return }
     if (!vetor) { mostrarPrevisao('Mostre a mão configurada para testar.'); return }
     if (!config.gestos.every(g => base.exemplos.some(e => e.gesto === g.id))) {
       mostrarPrevisao('Grave pelo menos um exemplo de cada gesto.'); return
     }
-    const valorK = Number(k.value)
-    if (!Number.isInteger(valorK) || valorK < 1 || valorK > 99) {
-      mostrarPrevisao('Informe k inteiro entre 1 e 99.'); return
+    if (!Number.isInteger(parametros.k) || parametros.k < 1) {
+      mostrarPrevisao('Parâmetro k inválido na configuração.'); return
     }
-    const resultado = classificar(vetor, base.exemplos, valorK)
+    const resultado = classificar(vetor, base.exemplos, parametros.k, {
+      distanciaMaxima: parametros.distanciaMaxima ?? 0,
+      proporcaoMinimaVotos: parametros.proporcaoMinimaVotos,
+    })
+    // Sem base suficiente para sugerir limite, falha fechada (inclusive distância zero).
+    if (parametros.distanciaMaxima === null) { resultado.gesto = 'desconhecido'; resultado.motivo = 'sem-limiar' }
     const gesto = config.gestos.find(g => g.id === resultado.gesto)
-    previsto.textContent = gesto.nome
+    previsto.textContent = gesto?.nome || 'Desconhecido'
     confianca.textContent = `${Math.round(resultado.confianca * 100)}% (${resultado.kEfetivo} vizinhos)`
-    el('palavra-prevista').textContent = gesto.palavra
+    el('palavra-prevista').textContent = gesto?.palavra || '—'
+    el('distancia-prevista').textContent = `Distância: ${resultado.distancia.toFixed(4)}${resultado.motivo ? ' · rejeitado: ' + ({ distancia: 'distância acima do limite', votos: 'votos insuficientes', 'sem-limiar': 'limite não definido' }[resultado.motivo]) : ''}`
+    return resultado
   }
-  function limpar() {
+  function limpar(motivo = 'ausencia') {
     clearTimeout(expiracao)
     vetor = null
+    aoReiniciar(motivo)
     el('mao-coleta').textContent = 'Nenhuma mão selecionada.'
     atualizarControles()
     prever()
@@ -96,29 +109,52 @@ export function criarColeta(raiz = document) {
     instanteVetor = performance.now()
     el('mao-coleta').textContent = vetor ? 'Mão configurada detectada; exemplo disponível.' : 'Mostre a mão configurada inteira no enquadramento.'
     atualizarControles()
-    prever()
+    // Só este caminho representa um quadro novo. Eventos de formulário não contam.
+    aoQuadro(prever() || null)
     // Não grava um quadro antigo se o vídeo ou a inferência deixarem de avançar.
-    if (vetor) expiracao = setTimeout(limpar, 1500)
+    if (vetor) expiracao = setTimeout(() => limpar('ausencia'), parametros.validadeQuadroMs)
   }
   function instruir() {
     el('instrucao-gesto').textContent = config?.gestos.find(g => g.id === seletor.value)?.instrucao || ''
   }
 
   gravar.addEventListener('click', () => {
-    if (gravar.disabled || !vetor || performance.now() - instanteVetor > 1500) { limpar(); return }
+    if (gravar.disabled || !vetor || performance.now() - instanteVetor > parametros.validadeQuadroMs) { limpar(); return }
     base.exemplos.push({ gesto: seletor.value, vetor: [...vetor] })
+    baseAlterada = true
     atualizarContadores()
     atualizarControles()
     aviso('Exemplo gravado em memória. Varie a posição antes do próximo; exporte para salvar.')
   })
   seletor.addEventListener('change', instruir)
-  modo.addEventListener('change', () => {
+  let baseAlterada = false
+  const modos = ['uso', 'teste', 'coleta', 'avaliacao']
+  function trocarModo() {
+    if (baseAlterada) { aoBase(base, config); baseAlterada = false }
     el('painel-coleta').hidden = modo.value !== 'coleta'
     el('painel-teste').hidden = modo.value !== 'teste'
-    atualizarControles()
-    prever()
-  })
-  k.addEventListener('input', prever)
+    el('painel-uso').hidden = modo.value !== 'uso'
+    el('painel-avaliacao').hidden = modo.value !== 'avaliacao'
+    for (const nome of modos) {
+      el('aba-' + nome).setAttribute('aria-selected', String(modo.value === nome))
+      el('aba-' + nome).tabIndex = modo.value === nome ? 0 : -1
+    }
+    aoModo(modo.value)
+    limpar('modo')
+  }
+  modo.addEventListener('change', trocarModo)
+  for (const [i, nome] of modos.entries()) {
+    const aba = el('aba-' + nome)
+    aba.addEventListener('click', () => { modo.value = nome; trocarModo() })
+    aba.addEventListener('keydown', evento => {
+      const destino = evento.key === 'ArrowRight' ? (i + 1) % modos.length :
+        evento.key === 'ArrowLeft' ? (i + modos.length - 1) % modos.length :
+        evento.key === 'Home' ? 0 : evento.key === 'End' ? modos.length - 1 : null
+      if (destino === null) return
+      evento.preventDefault(); el('aba-' + modos[destino]).focus()
+      modo.value = modos[destino]; trocarModo()
+    })
+  }
   exportar.addEventListener('click', () => {
     if (exportar.disabled) return
     const blob = new Blob([JSON.stringify(base, null, 2)], { type: 'application/json' })
@@ -136,11 +172,13 @@ export function criarColeta(raiz = document) {
     const arquivo = importar.files[0]
     if (!arquivo || ocupado) return
     ocupado = true
-    atualizarControles()
+    limpar('base')
     try {
       if (arquivo.size > 8 * 1024 * 1024) throw new Error('Arquivo muito grande: limite de 8 MB.')
       const nova = validarBase(JSON.parse(await arquivo.text()), config)
       base = nova
+      baseAlterada = false
+      aoBase(base, config)
       atualizarContadores()
       aviso('Base importada: substituiu os exemplos em memória. O arquivo do site só muda após copiar e publicar.')
     } catch (erro) {
@@ -160,6 +198,8 @@ export function criarColeta(raiz = document) {
       if (!resposta.ok) throw new Error(`gestos-config.json: HTTP ${resposta.status}`)
       config = validarConfig(await resposta.json())
       base = criarBase(config.mao)
+      aoConfigurar(config)
+      trocarModo()
       el('mao-configurada').textContent = config.mao === 'Right' ? 'direita' : 'esquerda'
       for (const gesto of config.gestos) {
         const opcao = document.createElement('option')
@@ -184,6 +224,7 @@ export function criarColeta(raiz = document) {
         aviso(`Não foi possível carregar gestos.json (${erro.message}). Iniciamos uma base vazia; você pode importar ou coletar.`)
       }
       ocupado = false
+      aoBase(base, config)
       atualizarContadores()
       atualizarControles()
       prever()
@@ -191,6 +232,6 @@ export function criarColeta(raiz = document) {
       aviso(`Não foi possível carregar a configuração. ${erro.message} Corrija public/gestos-config.json e recarregue.`)
     }
   }
-  iniciar()
-  return { atualizar, limpar }
+  const pronto = iniciar()
+  return { atualizar, limpar, pronto }
 }
