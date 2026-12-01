@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { normalizarMao } from '../libras-para-voz/normalizacao.js'
-import { FORMATOS, resultadoDaMao, SEM_MAO } from './maos-sinteticas.js'
+import { espelharResultado, FORMATOS, resultadoDaMao, SEM_MAO } from './maos-sinteticas.js'
 import { ESCALA, quadroDaMao, quadroValido, TAMANHO_QUADRO, X, Y } from './quadro.js'
 
 describe('quadro da mão', () => {
@@ -36,7 +36,22 @@ describe('quadro da mão', () => {
     }
     expect(quadroDaMao(juntas)).toEqual(quadroDaMao(direita))
     expect(quadroDaMao(juntas, 'Left')).toEqual(quadroDaMao(esquerda, 'Left'))
-    expect(quadroDaMao(esquerda)).toBeNull()
+  })
+
+  it('sem a mão configurada, a outra é espelhada e vira o mesmo quadro', () => {
+    const direita = resultadoDaMao(FORMATOS.indicador, [0.62, 0.41])
+    direita.landmarks[0][9] = { ...direita.landmarks[0][9], x: direita.landmarks[0][9].x + 0.03 } // mão inclinada
+    const esquerda = espelharResultado(direita)
+    expect(esquerda.handedness[0][0].categoryName).toBe('Left')
+    for (const proporcao of [1, 16 / 9]) {
+      const original = quadroDaMao(direita, 'Right', proporcao)
+      quadroDaMao(esquerda, 'Right', proporcao).forEach((valor, i) => expect(valor).toBeCloseTo(original[i], 12))
+    }
+    // O movimento troca de lado: a esquerda indo para a esquerda da imagem conta
+    // como a direita indo para a direita (o sinal espelhado de quem é canhoto).
+    const adiante = espelharResultado(resultadoDaMao(FORMATOS.indicador, [0.7, 0.41]))
+    expect(adiante.landmarks[0][0].x).toBeLessThan(esquerda.landmarks[0][0].x)
+    expect(quadroDaMao(adiante)[X]).toBeGreaterThan(quadroDaMao(esquerda)[X])
   })
 
   it('devolve null sem mão ou com dados inválidos', () => {

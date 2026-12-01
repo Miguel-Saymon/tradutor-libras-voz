@@ -7,7 +7,22 @@
  * só gera movimentos com as mesmas diferenças grosseiras (formato e balanço).
  */
 
+import { FORMATO_QUADROS } from './base.js'
+import { quadroDaMao } from './quadro.js'
+
 export const SEM_MAO = Object.freeze({ landmarks: [], worldLandmarks: [], handedness: [] })
+
+/** Base no formato de public/sinais-exemplos.json, com `porSinal` exemplos sintéticos de cada sinal. */
+export function baseSintetica({ sinais = ['oi', 'tchau', 'sim', 'nao'], porSinal = 5, proporcao = 1, mao = 'Right' } = {}) {
+  return {
+    versao: 1, formato: FORMATO_QUADROS, mao,
+    exemplos: sinais.flatMap((sinal, s) => Array.from({ length: porSinal }, (_, i) => ({
+      sinal,
+      quadros: gerarSinal(sinal, { semente: 10 * s + i + 1, velocidade: 0.85 + 0.08 * i, amplitude: 0.9 + 0.05 * i })
+        .map(r => quadroDaMao(r, mao, proporcao)),
+    }))),
+  }
+}
 
 // Curvatura de cada dedo: [polegar, indicador, médio, anelar, mínimo]; 0 = esticado, 1 = dobrado.
 export const FORMATOS = Object.freeze({
@@ -73,6 +88,16 @@ export function resultadoDaMao(curvas, [x, y], { escala = 0.12, mao = 'Right', a
   const fator = escala / 0.09
   const imagem = mundo.map(p => ({ x: x + p.x * fator, y: y + p.y * fator, z: p.z }))
   return { landmarks: [imagem], worldLandmarks: [mundo], handedness: [[{ categoryName: mao, score: 0.98 }]] }
+}
+
+/** O mesmo resultado feito com a outra mão: imagem e mundo espelhados e rótulo trocado. */
+export function espelharResultado(resultado) {
+  const trocar = { Right: 'Left', Left: 'Right' }
+  return {
+    landmarks: resultado.landmarks.map(mao => mao.map(p => ({ ...p, x: 1 - p.x }))),
+    worldLandmarks: resultado.worldLandmarks.map(mao => mao.map(p => ({ ...p, x: -p.x }))),
+    handedness: resultado.handedness.map(c => c.map(categoria => ({ ...categoria, categoryName: trocar[categoria.categoryName] ?? categoria.categoryName }))),
+  }
 }
 
 /**

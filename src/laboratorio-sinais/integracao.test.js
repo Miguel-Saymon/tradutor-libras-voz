@@ -4,7 +4,7 @@ import { criarFrase, EVENTO_FRASE_ALTERADA } from '../libras-para-voz/frase.js'
 import configArquivo from '../../public/sinais-config.json'
 import { validarConfigSinais } from './base.js'
 import { calibrarLimiar, classificarTrecho, prepararModelos } from './classificador.js'
-import { sessao } from './maos-sinteticas.js'
+import { espelharResultado, sessao } from './maos-sinteticas.js'
 import { quadroDaMao } from './quadro.js'
 import { criarSegmentador } from './trecho.js'
 
@@ -34,18 +34,39 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** Coleta com a mão direita: cada sinal cinco vezes, abaixando a mão entre eles. */
+function coletarComADireita() {
+  const coleta = config.sinais.flatMap(({ id }, s) => Array.from({ length: 5 }, (_, i) => [
+    { sinal: id, opcoes: { semente: 10 * s + i + 1, velocidade: 0.85 + 0.08 * i, amplitude: 0.9 + 0.05 * i } },
+    { pausa: 600 },
+  ]).flat())
+  const ordem = coleta.filter(item => item.sinal).map(item => item.sinal)
+  const trechosColetados = trechosDa(sessao([{ pausa: 500 }, ...coleta]))
+  expect(trechosColetados).toHaveLength(20)
+  const preparado = prepararModelos(trechosColetados.map((trecho, i) => ({ sinal: ordem[i], quadros: trecho.quadros })))
+  return { preparado, limiar: calibrarLimiar(preparado) }
+}
+
 describe('sinais com movimento: câmera → trecho → classificador → frase → voz', () => {
+  it('com a mão esquerda, os exemplos coletados com a direita reconhecem a frase', () => {
+    const { preparado, limiar } = coletarComADireita()
+    const frase = criarFrase({ gestos: config.sinais })
+    const teste = sessao([
+      { pausa: 400 }, { sinal: 'nao', opcoes: { semente: 601 } }, { pausa: 700 },
+      { sinal: 'tchau', opcoes: { semente: 602, velocidade: 1.1 } }, { pausa: 700 },
+      { sinal: 'oi', opcoes: { semente: 603 } }, { pausa: 700 },
+      { sinal: 'sim', opcoes: { semente: 604, amplitude: 1.1 } }, { pausa: 700 },
+    ]).map(q => ({ ...q, resultado: q.resultado.handedness.length ? espelharResultado(q.resultado) : q.resultado }))
+    expect(teste.every(q => q.resultado.handedness.every(c => c[0].categoryName === 'Left'))).toBe(true)
+    for (const trecho of trechosDa(teste)) {
+      const resultado = classificarTrecho(trecho.quadros, preparado, { limiar })
+      if (resultado?.aceito) frase.adicionar(resultado.sinal)
+    }
+    expect(frase.texto()).toBe(['nao', 'tchau', 'oi', 'sim'].map(palavra).join(' '))
+  })
+
   it('coleta cinco exemplos por sinal e depois reconhece uma frase', () => {
-    // Coleta: a pessoa faz cada sinal cinco vezes, abaixando a mão entre eles.
-    const coleta = config.sinais.flatMap(({ id }, s) => Array.from({ length: 5 }, (_, i) => [
-      { sinal: id, opcoes: { semente: 10 * s + i + 1, velocidade: 0.85 + 0.08 * i, amplitude: 0.9 + 0.05 * i } },
-      { pausa: 600 },
-    ]).flat())
-    const ordem = coleta.filter(item => item.sinal).map(item => item.sinal)
-    const trechosColetados = trechosDa(sessao([{ pausa: 500 }, ...coleta]))
-    expect(trechosColetados).toHaveLength(20)
-    const preparado = prepararModelos(trechosColetados.map((trecho, i) => ({ sinal: ordem[i], quadros: trecho.quadros })))
-    const limiar = calibrarLimiar(preparado)
+    const { preparado, limiar } = coletarComADireita()
 
     // Teste: "tchau sim não oi", com uma falha curta na detecção no meio do "sim".
     const frase = criarFrase({ gestos: config.sinais })

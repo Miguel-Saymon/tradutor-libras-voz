@@ -1,4 +1,4 @@
-import { normalizarMao } from '../libras-para-voz/normalizacao.js'
+import { escolherMao, espelharVetor, normalizarMao } from '../libras-para-voz/normalizacao.js'
 
 /*
  * O que guardamos de cada quadro da câmera para os sinais com movimento.
@@ -10,8 +10,12 @@ import { normalizarMao } from '../libras-para-voz/normalizacao.js'
  *            largura/altura do vídeo, para x e y terem a mesma unidade.
  *   [65]     escala: distância na imagem entre o pulso (0) e a base do dedo médio (9).
  *            Serve para o movimento não depender da distância até a câmera.
- * Usa só a mão configurada (pelo rótulo do MediaPipe), como o resto do projeto.
- * Retorna null quando essa mão não aparece ou os pontos são inválidos.
+ * Usa a mão configurada (pelo rótulo do MediaPipe). Se só a outra aparecer, ela
+ * é espelhada por inteiro: o formato (escolherMao/espelharVetor de
+ * normalizacao.js) e a posição do pulso (x → 1 − x). Assim o movimento também
+ * troca de lado, como o sinal feito por uma pessoa canhota, e a mesma base de
+ * exemplos serve às duas mãos.
+ * Retorna null quando nenhuma das mãos aparece ou os pontos são inválidos.
  */
 
 export const TAMANHO_QUADRO = 66
@@ -21,13 +25,14 @@ export const ESCALA = 65
 
 export function quadroDaMao(resultado, mao = 'Right', proporcao = 1) {
   if (!Number.isFinite(proporcao) || proporcao <= 0) return null
-  const indice = resultado?.handedness?.findIndex(categorias => categorias[0]?.categoryName === mao) ?? -1
-  if (indice < 0) return null
-  const formato = normalizarMao(resultado.worldLandmarks?.[indice])
-  const pontos = resultado.landmarks?.[indice]
-  if (!formato || !Array.isArray(pontos) || pontos.length !== 21) return null
+  const escolhida = escolherMao(resultado, mao)
+  if (!escolhida) return null
+  const normalizado = normalizarMao(resultado.worldLandmarks?.[escolhida.indice])
+  const pontos = resultado.landmarks?.[escolhida.indice]
+  if (!normalizado || !Array.isArray(pontos) || pontos.length !== 21) return null
+  const formato = escolhida.espelhada ? espelharVetor(normalizado) : normalizado
   const pulso = pontos[0], base = pontos[9]
-  const x = pulso?.x * proporcao
+  const x = (escolhida.espelhada ? 1 - pulso?.x : pulso?.x) * proporcao
   const y = pulso?.y
   const escala = Math.hypot((base?.x - pulso?.x) * proporcao, base?.y - pulso?.y)
   if (![x, y, escala].every(Number.isFinite) || escala < 1e-6) return null

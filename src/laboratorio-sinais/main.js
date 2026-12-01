@@ -92,7 +92,6 @@ function mostrarEstadoTrecho() {
   if (chave === ultimaFase) return
   ultimaFase = chave
   caixaTrecho.dataset.fase = faseVisivel
-  const mao = config?.mao === 'Left' ? 'esquerda' : 'direita'
   const maximo = numero(segmentador.configuracao.duracaoMaximaMs / 1000, 0)
   estadoTrecho.textContent = {
     desligado: 'Inicie a câmera para coletar ou testar sinais.',
@@ -100,7 +99,7 @@ function mostrarEstadoTrecho() {
     'esperando-saida': `Passou de ${maximo} segundos e foi descartado. Abaixe a mão para recomeçar.`,
     aguardando: descarte === 'curto'
       ? 'Trecho curto demais, descartado. Levante a mão, faça o sinal e abaixe.'
-      : `Pronto: levante a mão ${mao}, faça o sinal e abaixe a mão.`,
+      : 'Pronto: levante a mão (direita ou esquerda), faça o sinal e abaixe a mão.',
   }[faseVisivel]
 }
 
