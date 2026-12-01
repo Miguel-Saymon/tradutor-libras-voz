@@ -100,4 +100,20 @@ describe('fluxo usado pela tela', () => {
     expect(f.estado().quadros).toBe(3)
     expect(f.texto()).toBe('')
   })
+  it('sinais com movimento entram na mesma frase, só no modo Usar', () => {
+    const f = criar()
+    expect(f.adicionarSinal('tchau')).toBeNull() // ainda não cadastrado
+    f.incluirSinais([{ id: 'tchau', palavra: 'tchau' }, { id: 'nao', palavra: 'não' }])
+    quadros(f, 3)
+    expect(f.adicionarSinal('tchau')).toBe('tchau')
+    expect(f.texto()).toBe('aberta tchau')
+    for (const modo of ['teste', 'coleta', 'avaliacao']) {
+      f.definirModo(modo)
+      expect(f.adicionarSinal('nao')).toBeNull()
+    }
+    f.definirModo('uso')
+    expect(f.adicionarSinal('nao')).toBe('não')
+    expect(f.modo()).toBe('uso')
+    expect(f.texto()).toBe('aberta tchau não')
+  })
 })

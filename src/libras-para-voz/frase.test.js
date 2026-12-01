@@ -85,6 +85,16 @@ describe('montador de frase', () => {
     expect(frase.palavras()).toEqual(['aberta', 'fechado'])
   })
 
+  it('cadastrar acrescenta palavras sem trocar as que já existem', () => {
+    const frase = criarFrase(config)
+    frase.cadastrar([{ id: 'tchau', palavra: ' tchau ' }, { id: 'mao-aberta', palavra: 'outra' }, { id: 'vazio', palavra: '' }, null])
+    frase.cadastrar('não é lista')
+    expect(frase.adicionar('tchau')).toBe('tchau')
+    expect(frase.adicionar('mao-aberta')).toBe('aberta')
+    expect(frase.adicionar('vazio')).toBeNull()
+    expect(frase.texto()).toBe('tchau aberta')
+  })
+
   it('cada frase guarda suas próprias palavras', () => {
     const uma = criarFrase(config), outra = criarFrase(config)
     uma.adicionar('mao-aberta')

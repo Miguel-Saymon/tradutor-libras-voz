@@ -47,13 +47,20 @@
         <section id="bloco-gestos" class="painel painel-voz bloco-com-rolagem bloco-gestos" aria-labelledby="titulo-reconhecimento">
           <h2 id="titulo-reconhecimento">Forma de mão reconhecida</h2>
           <p class="etapa"><strong>Gestos de demonstração</strong>, não sinais oficiais de Libras.</p>
+          <fieldset class="tipo-reconhecimento">
+            <legend>Reconhecer</legend>
+            <label><input id="tipo-gestos" type="radio" name="tipo-reconhecimento" value="gestos" checked> Gestos parados</label>
+            <label><input id="tipo-sinais" type="radio" name="tipo-reconhecimento" value="sinais"> Sinais com movimento</label>
+          </fieldset>
           <div class="resultado-gesto">
             <p id="gesto-previsto">Aguardando a câmera e a base de gestos.</p>
+            <p id="sinal-reconhecido" aria-live="polite" hidden>Faça um sinal.</p>
             <div class="resumo-gesto" data-organizacao hidden>
               <p>Confiança: <strong id="confianca">—</strong></p>
               <p>Palavra: <strong id="palavra-prevista">—</strong></p>
             </div>
           </div>
+          <p id="estado-sinais" role="status" hidden></p>
           <p id="distancia-prevista" data-organizacao hidden></p>
           <p id="estado-estabilidade" data-organizacao hidden>Aguardando novos quadros da mão.</p>
           <section class="saida-frase" aria-labelledby="titulo-frase">
@@ -65,7 +72,7 @@
             </div>
             <p id="estado-fala" role="status">Consultando a voz pt-BR do aparelho…</p>
           </section>
-          <p data-visualizacao>Mantenha a mão no enquadramento até a palavra aparecer. Retire a mão ou mude de gesto para continuar.</p>
+          <p id="dica-reconhecimento" data-visualizacao>Mantenha a mão no enquadramento até a palavra aparecer. Retire a mão ou mude de gesto para continuar.</p>
           <p id="orientacao-visualizacao" class="etapa" data-visualizacao>Preparando os gestos disponíveis…</p>
           <p id="aviso-visualizacao" role="status" data-visualizacao></p>
           <div id="organizacao-gestos" data-organizacao hidden>

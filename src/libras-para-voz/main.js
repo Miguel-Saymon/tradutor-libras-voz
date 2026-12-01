@@ -7,6 +7,7 @@ import { criarAjustes } from './ajustes.js'
 import { criarTelaAvaliacao } from './avaliacao-tela.js'
 import { EVENTOS, ouvir } from '../comum/contrato.js'
 import { EVENTO_FRASE_ALTERADA } from './frase.js'
+import { criarSinaisMovimento } from './sinais-movimento.js'
 
 const fraseVisivel = document.querySelector('#frase-acumulada')
 const falarFrase = document.querySelector('#falar-frase')
@@ -16,6 +17,80 @@ const estabilidade = document.querySelector('#estado-estabilidade')
 const modo = document.querySelector('#modo-gestos')
 let fluxo = null
 let configAtual = null
+
+// Tipo de reconhecimento: gestos parados (coleta.js + filtro) ou sinais com movimento
+// (sinais-movimento.js, por trecho). Os dois acrescentam palavras à mesma frase.
+const tipoGestos = document.querySelector('#tipo-gestos')
+const tipoSinais = document.querySelector('#tipo-sinais')
+const gestoPrevisto = document.querySelector('#gesto-previsto')
+const sinalReconhecido = document.querySelector('#sinal-reconhecido')
+const estadoSinais = document.querySelector('#estado-sinais')
+const orientacao = document.querySelector('#orientacao-visualizacao')
+const dica = document.querySelector('#dica-reconhecimento')
+const DICA_GESTOS = 'Mantenha a mão no enquadramento até a palavra aparecer. Retire a mão ou mude de gesto para continuar.'
+const DICA_SINAIS = 'Levante a mão, faça o sinal uma vez e abaixe a mão até ela sair da câmera. A palavra aparece quando a mão sai.'
+let tipo = 'gestos'
+let orientacaoGestos = ''
+
+const sinais = criarSinaisMovimento({
+  aoEstado: ({ mensagem }) => { if (tipo === 'sinais') estadoSinais.textContent = mensagem },
+  aoSinal: resultado => {
+    if (tipo !== 'sinais') return
+    if (!resultado.aceito) {
+      const porque = {
+        distancia: 'ficou longe dos exemplos',
+        confianca: 'os exemplos mais parecidos não concordaram',
+        movimento: 'a mão quase não se mexeu',
+      }[resultado.motivo]
+      sinalReconhecido.textContent = 'Sinal não reconhecido'
+      estadoSinais.textContent = `Parecido com ${resultado.nome}, mas ${porque}. Tente de novo.`
+      return
+    }
+    sinalReconhecido.textContent = `${resultado.nome} → “${resultado.palavra}”`
+    if (!fluxo?.adicionarSinal(resultado.sinal)) {
+      estadoSinais.textContent = `Sinal reconhecido no teste: ${resultado.nome}. A frase não foi alterada.`
+    }
+  },
+})
+
+function orientacaoSinais() {
+  const lista = sinais.sinais()
+  return lista.length ? `Use a mão direita. ${lista.map(s => `${s.nome} → “${s.palavra}”`).join('; ')}.` : ''
+}
+
+function avisarModoSinais() {
+  if (tipo === 'sinais' && !['uso', 'teste'].includes(modo.value)) {
+    estadoSinais.textContent = 'A coleta e a avaliação dos sinais com movimento ficam no Laboratório de sinais.'
+  }
+}
+
+async function definirTipo(novo) {
+  if (novo === tipo) return
+  tipo = novo
+  const comSinais = tipo === 'sinais'
+  coleta.limpar('tipo') // zera o filtro dos gestos parados e o temporizador de quadros
+  sinais.reiniciar()
+  gestoPrevisto.hidden = comSinais
+  sinalReconhecido.hidden = !comSinais
+  estadoSinais.hidden = !comSinais
+  dica.textContent = comSinais ? DICA_SINAIS : DICA_GESTOS
+  orientacao.textContent = comSinais ? orientacaoSinais() : orientacaoGestos
+  if (!comSinais) return
+  sinalReconhecido.textContent = 'Preparando os sinais…'
+  try {
+    await sinais.carregar()
+    if (tipo !== 'sinais') return
+    fluxo?.incluirSinais(sinais.sinais())
+    orientacao.textContent = orientacaoSinais()
+    sinalReconhecido.textContent = 'Faça um sinal.'
+    avisarModoSinais()
+  } catch {
+    if (tipo === 'sinais') sinalReconhecido.textContent = 'Sinais com movimento indisponíveis.'
+  }
+}
+
+tipoGestos.addEventListener('change', () => { if (tipoGestos.checked) definirTipo('gestos') })
+tipoSinais.addEventListener('change', () => { if (tipoSinais.checked) definirTipo('sinais') })
 const parametros = { ...CONFIGURACAO_RECONHECIMENTO }
 const avaliacao = criarTelaAvaliacao({
   obterParametros: () => ({ ...parametros }),
@@ -52,9 +127,11 @@ const coleta = criarColeta(document, {
   parametros,
   aoConfigurar(config) {
     configAtual = config
-    document.querySelector('#orientacao-visualizacao').textContent = `Use a mão ${config.mao === 'Right' ? 'direita' : 'esquerda'}. ` +
+    orientacaoGestos = `Use a mão ${config.mao === 'Right' ? 'direita' : 'esquerda'}. ` +
       config.gestos.map(g => `${g.nome} → “${g.palavra}”`).join('; ') + '.'
+    if (tipo === 'gestos') orientacao.textContent = orientacaoGestos
     fluxo = criarFluxoGestos(config, parametros)
+    fluxo.incluirSinais(sinais.sinais())
     avaliacao.configurar(config)
     limparFrase.disabled = false
   },
@@ -62,6 +139,7 @@ const coleta = criarColeta(document, {
     fluxo?.definirModo(novo); avaliacao.definirModo(novo)
     document.querySelector('#controles-gestos').scrollTop = 0
     document.querySelector('#bloco-gestos').setAttribute('data-modo', novo)
+    if (tipo === 'sinais') { sinais.reiniciar(); avisarModoSinais() }
   },
   aoBase(base, config) {
     document.querySelector('#aviso-visualizacao').textContent = config.gestos.every(g => base.exemplos.some(e => e.gesto === g.id))
@@ -105,7 +183,10 @@ falarFrase.addEventListener('click', () => saidaVoz.falar())
 limparFrase.addEventListener('click', () => {
   fluxo?.limpar()
   coleta.limpar('limpeza')
-  saidaVoz.cancelar('Frase limpa. Faça um gesto estável para começar outra.')
+  sinais.reiniciar()
+  saidaVoz.cancelar(tipo === 'sinais'
+    ? 'Frase limpa. Faça um sinal para começar outra.'
+    : 'Frase limpa. Faça um gesto estável para começar outra.')
 })
 
 const video = document.querySelector('#camera')
@@ -125,6 +206,7 @@ function encerrar(mensagem = 'Câmera parada.') {
   rastreador = null
   camera.parar()
   coleta.limpar('camera')
+  sinais.reiniciar()
   fps.textContent = '0'
   maos.textContent = '0'
   iniciar.disabled = false
@@ -153,7 +235,13 @@ iniciar.addEventListener('click', async () => {
     const { criarRastreador } = await import('./maos.js')
     if (atual !== sessao) return
     const novo = await criarRastreador(video, canvas, {
-      aoResultado: resultado => { if (atual === sessao) coleta.atualizar(resultado) },
+      aoResultado: resultado => {
+        if (atual !== sessao) return
+        if (tipo === 'gestos') { coleta.atualizar(resultado); return }
+        // Sinais com movimento: só em Usar e Teste (coleta e avaliação ficam no laboratório).
+        if (!['uso', 'teste'].includes(modo.value)) return
+        sinais.atualizar(resultado, video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3)
+      },
       aoMedir: dados => {
         if (atual !== sessao) return
         fps.textContent = String(dados.fps)

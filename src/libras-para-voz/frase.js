@@ -17,6 +17,8 @@ import { emitir, falar as falarTexto } from '../comum/contrato.js'
  *     Gestos sem palavra preenchida ficam de fora, sem erro.
  *   frase.adicionar(gestoId) → palavra adicionada, ou null se o gesto não tem palavra
  *     cadastrada (nesse caso nada muda e nada é emitido).
+ *   frase.cadastrar(gestos) → acrescenta mais { id, palavra } (ex.: os sinais com
+ *     movimento de sinais-config.json). Ids já cadastrados não mudam.
  *   frase.texto()     → palavras separadas por espaço ('' quando vazia).
  *   frase.palavras()  → cópia da lista de palavras.
  *   frase.limpar()    → esvazia a frase.
@@ -67,13 +69,19 @@ export function criarFrase(config) {
     throw new TypeError('criarFrase precisa da configuração de gestos ({ gestos: [...] }).')
   }
   const palavraDoGesto = new Map()
-  for (const gesto of config.gestos) {
-    const palavra = typeof gesto?.palavra === 'string' ? gesto.palavra.trim() : ''
-    if (typeof gesto?.id === 'string' && gesto.id && palavra && !palavraDoGesto.has(gesto.id)) {
-      palavraDoGesto.set(gesto.id, palavra)
+  let palavras = []
+
+  /** Cadastra mais gestos na mesma frase (ex.: os sinais com movimento). Ids já cadastrados não mudam. */
+  function cadastrar(gestos) {
+    if (!Array.isArray(gestos)) return
+    for (const gesto of gestos) {
+      const palavra = typeof gesto?.palavra === 'string' ? gesto.palavra.trim() : ''
+      if (typeof gesto?.id === 'string' && gesto.id && palavra && !palavraDoGesto.has(gesto.id)) {
+        palavraDoGesto.set(gesto.id, palavra)
+      }
     }
   }
-  let palavras = []
+  cadastrar(config.gestos)
 
   function texto() {
     return palavras.join(' ')
@@ -101,5 +109,5 @@ export function criarFrase(config) {
     return falarTexto(texto())
   }
 
-  return { adicionar, texto, palavras: () => [...palavras], limpar, falar }
+  return { adicionar, cadastrar, texto, palavras: () => [...palavras], limpar, falar }
 }

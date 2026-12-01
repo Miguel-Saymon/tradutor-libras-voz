@@ -35,6 +35,13 @@ export function criarFluxoGestos(config, parametros = CONFIGURACAO_RECONHECIMENT
 
   function limpar() { reiniciar(); frase.limpar() }
 
+  // Sinais com movimento (sinais-movimento.js): já chegam decididos, sem o filtro de quadros.
+  function incluirSinais(sinais) { frase.cadastrar(sinais) }
+  function adicionarSinal(id) { return modo === 'uso' ? frase.adicionar(id) : null }
+
   function configurar(p) { filtro = novoFiltro(p) } // conserva a frase, exige sequência nova
-  return { receber, definirModo, configurar, reiniciar, limpar, estado: () => filtro.estado(), texto: frase.texto, falar: frase.falar }
+  return {
+    receber, definirModo, configurar, reiniciar, limpar, incluirSinais, adicionarSinal,
+    estado: () => filtro.estado(), texto: frase.texto, falar: frase.falar, modo: () => modo,
+  }
 }

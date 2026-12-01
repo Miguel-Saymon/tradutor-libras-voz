@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import config from '../../public/gestos-config.json'
 import base from '../../public/gestos.json'
 import { CONFIGURACAO_RECONHECIMENTO as parametros } from './configuracao.js'
+import configSinais from '../../public/sinais-config.json'
+import { baseSintetica, sessao } from '../laboratorio-sinais/maos-sinteticas.js'
 
 const mocks = vi.hoisted(() => ({ camera: { iniciar: vi.fn(), parar: vi.fn() }, rastrear: vi.fn() }))
 vi.mock('./camera.js', () => ({ criarCamera: () => mocks.camera }))
@@ -195,5 +197,46 @@ describe('tela: pontos → normalização → KNN → estabilidade → frase →
     iniciar.click(); frames(40); frames(40, apontando); frames(40, fechado); registrar.click()
     expect(linha.filhos[1].textContent).toBe('1/2 (50%)')
     expect(el('sequencia-avaliacao').textContent).toContain('Indicador')
+  })
+  it('troca para sinais com movimento: baixa a base só então e monta a mesma frase', async () => {
+    // O segmentador mede tempo; aqui o relógio acompanha os temporizadores falsos.
+    vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
+    const baseSinais = baseSintetica({ proporcao: 4 / 3 })
+    fetch.mockImplementation(async url => ({
+      ok: true,
+      json: async () => String(url).endsWith('sinais-config.json') ? configSinais
+        : String(url).endsWith('sinais-exemplos.json') ? baseSinais
+          : String(url).endsWith('gestos-config.json') ? config : base,
+    }))
+    const camera = itens => { for (const { resultado } of sessao(itens)) { vi.advanceTimersByTime(33); quadro(resultado) } }
+    try {
+      expect(fetch.mock.calls.some(([url]) => String(url).includes('sinais'))).toBe(false)
+      el('tipo-sinais').checked = true
+      el('tipo-sinais').dispatchEvent(new Event('change'))
+      expect(el('gesto-previsto').hidden).toBe(true)
+      expect(el('sinal-reconhecido').hidden).toBe(false)
+      await vi.waitFor(() => expect(el('estado-sinais').textContent).toContain('Pronto'))
+      expect(el('orientacao-visualizacao').textContent).toContain('Tchau → “tchau”')
+
+      camera([{ pausa: 300 }, { sinal: 'tchau', opcoes: { semente: 501 } }, { pausa: 700 }, { sinal: 'sim', opcoes: { semente: 502 } }, { pausa: 700 }])
+      expect(el('frase-acumulada').textContent).toBe('tchau sim')
+      expect(el('sinal-reconhecido').textContent).toBe('Sim → “sim”')
+
+      modo('teste')
+      camera([{ sinal: 'nao', opcoes: { semente: 503 } }, { pausa: 700 }])
+      expect(el('frase-acumulada').textContent).toBe('tchau sim')
+      expect(el('estado-sinais').textContent).toContain('teste')
+
+      modo('uso')
+      el('tipo-sinais').checked = false
+      el('tipo-gestos').checked = true
+      el('tipo-gestos').dispatchEvent(new Event('change'))
+      expect(el('gesto-previsto').hidden).toBe(false)
+      expect(el('estado-sinais').hidden).toBe(true)
+      frames(parametros.quadrosSeguidos)
+      expect(el('frase-acumulada').textContent).toBe('tchau sim aberta')
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })
