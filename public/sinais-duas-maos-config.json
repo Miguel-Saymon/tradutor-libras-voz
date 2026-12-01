@@ -1,0 +1,15 @@
+{
+  "mao": "Right",
+  "sinais": [
+    { "id": "oi", "nome": "Oi", "palavra": "oi", "video": "oi.mp4", "instrucao": "Com a mão perto do rosto, troque o formato da mão como no vídeo de referência." },
+    { "id": "tchau", "nome": "Tchau", "palavra": "tchau", "video": "tchau.mp4", "instrucao": "Mão aberta ao lado da cabeça, acenando." },
+    { "id": "sim", "nome": "Sim", "palavra": "sim", "video": "sim.mp4", "instrucao": "Mão fechada na altura do ombro, balançando para cima e para baixo." },
+    { "id": "nao", "nome": "Não", "palavra": "não", "video": "não.mp4", "instrucao": "Indicador para cima, na altura do ombro, balançando de um lado para o outro." },
+    { "id": "tudo-bem", "nome": "Tudo bem", "palavra": "tudo bem", "video": "tudo-bem.mp4", "instrucao": "Perto do peito, como no vídeo de referência." },
+    { "id": "bom-dia", "nome": "Bom dia", "palavra": "bom dia", "video": "bom-dia.mp4", "instrucao": "Duas partes seguidas, sem abaixar a mão entre elas: BOM, perto da boca, e DIA, como no vídeo." },
+    { "id": "boa-tarde", "nome": "Boa tarde", "palavra": "boa tarde", "video": "boa-tarde.mp4", "instrucao": "Duas partes seguidas, sem abaixar a mão entre elas: BOA, perto da boca, e TARDE, como no vídeo." },
+    { "id": "boa-noite", "nome": "Boa noite", "palavra": "boa noite", "video": "boa-noite.mp4", "instrucao": "Duas partes seguidas: BOA, perto da boca, e NOITE, com a outra mão de apoio, como no vídeo." },
+    { "id": "obrigado", "nome": "Obrigado", "palavra": "obrigado", "video": "obrigado.mp4", "instrucao": "Com as duas mãos, como no vídeo de referência." },
+    { "id": "por-favor", "nome": "Por favor", "palavra": "por favor", "video": "por-favor.mp4", "instrucao": "Com as duas mãos na frente do peito, como no vídeo de referência." }
+  ]
+}

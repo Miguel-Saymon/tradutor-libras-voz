@@ -130,17 +130,28 @@ export function distanciaDTW(a, b, faixa = PADROES_CLASSIFICADOR.faixa) {
   return anterior[m] / (n + m)
 }
 
-export function prepararModelos(exemplos, opcoes = {}) {
+/**
+ * `preparar(exemplo)` → { sequencia, energia, ... } transforma um exemplo na sequência do DTW.
+ * Sem ele, usa o formato de uma mão (quadro.js). O formato com as duas mãos e o corpo
+ * passa o seu (trilhas.js); o DTW, a votação e as regras de decisão são os mesmos.
+ */
+export function prepararModelos(exemplos, opcoes = {}, { preparar } = {}) {
   const config = validarOpcoes(opcoes)
   if (!Array.isArray(exemplos)) throw new Error('A base de exemplos deve ser uma lista.')
+  const prepararExemplo = preparar ?? (exemplo => prepararTrecho(exemplo.quadros, config))
   const modelos = exemplos.map(e => {
     if (!e || typeof e.sinal !== 'string' || !e.sinal) throw new Error('Cada exemplo precisa do id do sinal.')
-    return { sinal: e.sinal, ...prepararTrecho(e.quadros, config) }
+    return { ...prepararExemplo(e), sinal: e.sinal }
   })
-  return { opcoes: config, modelos }
+  return { opcoes: config, modelos, preparar: prepararExemplo }
 }
 
-export function classificarTrecho(quadros, preparado, {
+export function classificarTrecho(quadros, preparado, opcoes = {}) {
+  return classificarExemplo({ quadros }, preparado, opcoes)
+}
+
+/** Como classificarTrecho, mas recebe o exemplo inteiro (o formato com o corpo precisa da proporção). */
+export function classificarExemplo(exemplo, preparado, {
   k = PADROES_DECISAO.k, limiar = Infinity,
   confiancaMinima = PADROES_DECISAO.confiancaMinima, movimentoMinimo = PADROES_DECISAO.movimentoMinimo,
 } = {}) {
@@ -148,7 +159,7 @@ export function classificarTrecho(quadros, preparado, {
   if (!(limiar >= 0)) throw new RangeError('limiar deve ser um número maior ou igual a 0 (ou Infinity).')
   if (!(movimentoMinimo >= 0)) throw new RangeError('movimentoMinimo deve ser um número maior ou igual a 0.')
   if (!preparado?.modelos?.length) return null
-  const { sequencia, energia } = prepararTrecho(quadros, preparado.opcoes)
+  const { sequencia, energia } = preparado.preparar(exemplo)
   const resultado = votar(sequencia, preparado.modelos, k, preparado.opcoes.faixa)
   const maisCalmo = Math.min(...preparado.modelos.filter(m => m.sinal === resultado.sinal).map(m => m.energia))
   const movimento = maisCalmo > 0 ? energia / maisCalmo : Infinity
