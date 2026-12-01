@@ -44,7 +44,7 @@ describe('base de exemplos dos sinais', () => {
   it('os exemplos reais publicados se reconhecem entre si (deixando cada um de fora)', () => {
     const { acertos, total, porSinal } = avaliarBase(prepararModelos(baseArquivo.exemplos))
     expect(total).toBe(baseArquivo.exemplos.length)
-    // Coleta de 27/11/2026: 99 de 100. Se cair, alguma mudança piorou o reconhecimento.
+    // Coletas de 27/11 e 30/11/2026 (200 exemplos): 199 de 200. Se cair, alguma mudança piorou o reconhecimento.
     expect(acertos / total).toBeGreaterThanOrEqual(0.95)
     for (const sinal of config.sinais) expect(porSinal[sinal.id]?.total ?? 0).toBeGreaterThan(0)
   })
