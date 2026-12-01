@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "apresentar": "vite build --base=/ && vite preview --base=/ --host 127.0.0.1 --port 4173 --strictPort",
     "test": "vitest run",
-    "preparar:maos": "node scripts/preparar-maos.mjs"
+    "preparar:maos": "node scripts/preparar-maos.mjs",
+    "preparar:pose": "node scripts/preparar-pose.mjs"
   },
   "devDependencies": {
     "vite": "8.3.6",
