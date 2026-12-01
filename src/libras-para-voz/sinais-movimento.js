@@ -1,7 +1,6 @@
 import { validarBaseSinais, validarConfigSinais } from '../laboratorio-sinais/base.js'
 import { calibrarLimiar, classificarTrecho, prepararModelos } from '../laboratorio-sinais/classificador.js'
-import { quadroDaMao } from '../laboratorio-sinais/quadro.js'
-import { criarSegmentador } from '../laboratorio-sinais/trecho.js'
+import { criarLeitorDeTrechos } from '../laboratorio-sinais/leitor.js'
 
 /*
  * Sinais com movimento (Oi, Tchau, Sim, Não) na tela Libras → Voz.
@@ -23,15 +22,18 @@ import { criarSegmentador } from '../laboratorio-sinais/trecho.js'
  * Avisos
  *   aoEstado({ fase, mensagem }) com fase 'carregando' | 'erro' | 'aguardando' |
  *     'gravando' | 'esperando-saida'. A mensagem é para mostrar na tela.
- *   aoSinal({ sinal, nome, palavra, aceito, motivo, distancia, confianca, movimento })
- *     a cada trecho classificado, aceito ou não (motivo diz por que não foi).
+ *   aoSinal({ sinal, nome, palavra, aceito, motivo, distancia, confianca, movimento,
+ *     espelhada, corrigidos }) a cada trecho classificado, aceito ou não (motivo diz
+ *     por que não foi; espelhada e corrigidos vêm de leitor.js).
  */
 
 export function criarSinaisMovimento({
   aoEstado = () => {}, aoSinal = () => {},
   buscar = (...argumentos) => globalThis.fetch(...argumentos), raiz = import.meta.env.BASE_URL,
 } = {}) {
-  const segmentador = criarSegmentador()
+  // Leitor = quadro da mão + segmentador + correção de rótulo trocado (leitor.js).
+  // Recriado com a mão da configuração quando ela carrega.
+  let segmentador = criarLeitorDeTrechos()
   let carregamento = null, config = null, preparado = null, limiar = Infinity
   let vigia = null, ultimaMensagem = ''
 
@@ -72,7 +74,7 @@ export function criarSinaisMovimento({
       limiar = calibrarLimiar(novoPreparado)
       config = novaConfig
       preparado = novoPreparado
-      segmentador.reiniciar()
+      segmentador = criarLeitorDeTrechos({ mao: config.mao })
       mostrarFase()
       return config
     })().catch(erro => {
@@ -88,17 +90,17 @@ export function criarSinaisMovimento({
     if (!trecho || !preparado) return null
     const resultado = classificarTrecho(trecho.quadros, preparado, { limiar })
     const sinal = config.sinais.find(s => s.id === resultado.sinal)
-    const completo = { ...resultado, nome: sinal.nome, palavra: sinal.palavra }
+    const completo = { ...resultado, nome: sinal.nome, palavra: sinal.palavra, espelhada: trecho.espelhada, corrigidos: trecho.corrigidos }
     aoSinal(completo)
     return completo
   }
 
   function atualizar(resultado, proporcao = 4 / 3, agora = performance.now()) {
     if (!preparado) return null
-    const trecho = segmentador.atualizar(quadroDaMao(resultado, config.mao, proporcao), agora)
+    const trecho = segmentador.atualizar(resultado, proporcao, agora)
     // Se os quadros pararem de chegar (vídeo travado), o trecho termina mesmo assim.
     clearTimeout(vigia)
-    vigia = setTimeout(() => concluir(segmentador.atualizar(null)), segmentador.configuracao.toleranciaAusenciaMs + 150)
+    vigia = setTimeout(() => concluir(segmentador.encerrarSeParado()), segmentador.configuracao.toleranciaAusenciaMs + 150)
     return concluir(trecho)
   }
 

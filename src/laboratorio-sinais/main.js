@@ -3,8 +3,7 @@ import { criarCamera } from '../libras-para-voz/camera.js'
 import { criarFrase, EVENTO_FRASE_ALTERADA } from '../libras-para-voz/frase.js'
 import { criarBaseSinais, LIMITE_EXEMPLOS, LIMITE_QUADROS, paraExportar, validarBaseSinais, validarConfigSinais } from './base.js'
 import { avaliarBase, calibrarLimiar, classificarTrecho, prepararModelos } from './classificador.js'
-import { quadroDaMao } from './quadro.js'
-import { criarSegmentador } from './trecho.js'
+import { criarLeitorDeTrechos } from './leitor.js'
 
 /*
  * Laboratório de sinais com movimento: liga câmera → quadro → trecho →
@@ -22,7 +21,8 @@ const sinalReconhecido = el('sinal-reconhecido'), detalhe = el('detalhe-resultad
 const fraseMontada = el('frase-montada'), falarFrase = el('falar-frase'), limparFrase = el('limpar-frase'), falarAoReconhecer = el('falar-ao-reconhecer')
 const campoK = el('k-vizinhos'), campoLimiar = el('limiar-distancia'), avaliar = el('avaliar-base'), resultadoAvaliacao = el('resultado-avaliacao')
 
-const segmentador = criarSegmentador()
+// Recriado com a mão da configuração quando ela carrega.
+let segmentador = criarLeitorDeTrechos()
 const contadores = new Map()
 let config = null, base = null, preparado = null, frase = null
 let ocupado = true, limiarDesatualizado = true, gravadosNaSessao = 0
@@ -104,12 +104,12 @@ function mostrarEstadoTrecho() {
 }
 
 function processar(resultado) {
+  if (!config) return
   const proporcao = video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3
-  const quadro = config ? quadroDaMao(resultado, config.mao, proporcao) : null
-  tratar(segmentador.atualizar(quadro))
+  tratar(segmentador.atualizar(resultado, proporcao))
   // Se os quadros pararem de chegar (vídeo travado), o trecho termina mesmo assim.
   clearTimeout(vigia)
-  vigia = setTimeout(() => tratar(segmentador.atualizar(null)), segmentador.configuracao.toleranciaAusenciaMs + 150)
+  vigia = setTimeout(() => tratar(segmentador.encerrarSeParado()), segmentador.configuracao.toleranciaAusenciaMs + 150)
 }
 
 function tratar(trecho) {
@@ -147,8 +147,10 @@ function reconhecer(trecho) {
   const limiar = lerLimiar()
   const resultado = classificarTrecho(trecho.quadros, preparado, { k, limiar })
   const sinal = config.sinais.find(s => s.id === resultado.sinal)
+  const mao = trecho.espelhada ? 'mão esquerda (espelhada)' : 'mão direita'
+  const corrigidos = trecho.corrigidos ? ` · ${trecho.corrigidos} de ${trecho.quadros.length} quadros com rótulo trocado, corrigidos` : ''
   const numeros = `distância ${numero(resultado.distancia, 3)} (limite ${numero(limiar, 3)}) · `
-    + `votos ${Math.round(resultado.confianca * 100)}% · movimento ${numero(resultado.movimento)}`
+    + `votos ${Math.round(resultado.confianca * 100)}% · movimento ${numero(resultado.movimento)} · ${mao}${corrigidos}`
   if (!resultado.aceito) {
     const porque = {
       distancia: 'ficou longe dos exemplos',
@@ -310,6 +312,7 @@ async function carregar() {
     avisoColeta(`Não foi possível carregar a configuração. ${erro.message} Corrija public/sinais-config.json e recarregue.`)
     return
   }
+  segmentador = criarLeitorDeTrechos({ mao: config.mao })
   base = criarBaseSinais(config.mao)
   frase = criarFrase({ gestos: config.sinais })
   for (const sinal of config.sinais) {

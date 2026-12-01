@@ -24,19 +24,30 @@ export const Y = 64
 export const ESCALA = 65
 
 export function quadroDaMao(resultado, mao = 'Right', proporcao = 1) {
+  return lerMao(resultado, mao, proporcao)?.quadro ?? null
+}
+
+/** Como quadroDaMao, mas diz também se o quadro foi espelhado: { quadro, espelhada } ou null. */
+export function lerMao(resultado, mao = 'Right', proporcao = 1) {
   if (!Number.isFinite(proporcao) || proporcao <= 0) return null
   const escolhida = escolherMao(resultado, mao)
   if (!escolhida) return null
   const normalizado = normalizarMao(resultado.worldLandmarks?.[escolhida.indice])
   const pontos = resultado.landmarks?.[escolhida.indice]
   if (!normalizado || !Array.isArray(pontos) || pontos.length !== 21) return null
-  const formato = escolhida.espelhada ? espelharVetor(normalizado) : normalizado
   const pulso = pontos[0], base = pontos[9]
-  const x = (escolhida.espelhada ? 1 - pulso?.x : pulso?.x) * proporcao
-  const y = pulso?.y
   const escala = Math.hypot((base?.x - pulso?.x) * proporcao, base?.y - pulso?.y)
-  if (![x, y, escala].every(Number.isFinite) || escala < 1e-6) return null
-  return [...formato, x, y, escala]
+  const direto = [...normalizado, pulso?.x * proporcao, pulso?.y, escala]
+  if (![pulso?.x, pulso?.y, escala].every(Number.isFinite) || escala < 1e-6) return null
+  return { quadro: escolhida.espelhada ? espelharQuadro(direto, proporcao) : direto, espelhada: escolhida.espelhada }
+}
+
+/**
+ * Espelha um quadro já lido: formato com x invertido e pulso x → proporção − x
+ * (o mesmo que ler a imagem espelhada). Espelhar duas vezes volta ao original.
+ */
+export function espelharQuadro(quadro, proporcao = 1) {
+  return [...espelharVetor(quadro.slice(0, 63)), proporcao - quadro[X], quadro[Y], quadro[ESCALA]]
 }
 
 export function quadroValido(quadro) {
