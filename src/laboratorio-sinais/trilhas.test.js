@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { exemploCorpo, gerarCorpo } from './corpo-sintetico.js'
-import { lerCorpo } from './corpo.js'
+import { INICIO_MAO, lerCorpo } from './corpo.js'
 import { acompanharMaos, caracteristicasDoCorpo, criarPreparoCorpo, decidirMaoPrincipal, DIMENSOES_CORPO, PADROES_CORPO } from './trilhas.js'
 
 /** Distância média por número entre duas sequências de características. */
@@ -32,13 +32,31 @@ describe('acompanhar as mãos', () => {
     expect(b.every(m => m === null)).toBe(true)
   })
 
-  it('a mão principal é a que se mexe; a da pessoa canhota é espelhada', () => {
+  it('a mão principal é a que faz o sinal; a da pessoa canhota é espelhada', () => {
     for (const sinal of ['obrigado', 'por-favor', 'boa-noite']) {
       const destro = exemploCorpo(sinal, { semente: 5 }), canhoto = exemploCorpo(sinal, { semente: 5, canhoto: true })
       const d = decidirMaoPrincipal(acompanharMaos(destro.quadros))
       const c = decidirMaoPrincipal(acompanharMaos(canhoto.quadros))
       expect(d.espelhada).toBe(false)
       expect(c.espelhada).toBe(true)
+    }
+  })
+
+  it('com as duas mãos, a principal é a mais alta mesmo quando a de apoio se mexe mais', () => {
+    // Como nos Obrigados reais: a mão de apoio, no peito, balança mais que a do rosto.
+    for (const canhoto of [false, true]) {
+      const { quadros } = exemploCorpo('obrigado', { semente: 13, canhoto })
+      const apoio = canhoto ? INICIO_MAO.Right : INICIO_MAO.Left
+      const mexida = quadros.map((q, i) => {
+        const c = [...q]
+        // Balanço suave (sem saltos de um quadro para o outro), maior que o deslocamento da mão do rosto.
+        if (c[apoio] === 1) for (const d of [64, 66]) c[apoio + d] += 0.05 * Math.sin(i * 0.5)
+        return c
+      })
+      const trilhas = acompanharMaos(mexida)
+      const { principal, espelhada } = decidirMaoPrincipal(trilhas)
+      expect(espelhada).toBe(canhoto)
+      expect(trilhas[principal].find(Boolean).rotulo).toBe(canhoto ? 'Left' : 'Right')
     }
   })
 })

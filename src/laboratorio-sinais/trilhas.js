@@ -10,9 +10,11 @@ import { INICIO_POSE, maosDoQuadro, poseDoQuadro, quadroCorpoValido } from './co
  *    mão continua sendo a mesma. Com uma mão só, o rótulo só ajuda a decidir
  *    de quem é uma mão que aparece longe da outra.
  * 2. decidirMaoPrincipal: a mão principal é a que aparece mais; se as duas
- *    aparecem parecido, a que mais se mexe; empatando, a do rótulo configurado.
- *    Se a principal for a outra mão (pessoa canhota), o trecho inteiro é
- *    espelhado: formatos, posições e lados da pose.
+ *    aparecem parecido, a mais alta (a de apoio fica embaixo, como no
+ *    Obrigado e no Boa noite); na mesma altura, a que mais se mexe;
+ *    empatando, a do rótulo configurado. Se a principal for a outra mão
+ *    (pessoa canhota), o trecho inteiro é espelhado: formatos, posições e
+ *    lados da pose.
  * 3. caracteristicasDoCorpo: mede tudo em relação ao corpo. Origem no meio
  *    dos ombros e unidade = largura dos ombros, então "perto da testa" ou "no
  *    peito" vale em qualquer distância da câmera. Sem pose no trecho, usa a
@@ -117,11 +119,26 @@ function balanco(trilha, proporcao, pontos = PADROES_CORPO.pontos) {
   return Math.sqrt(media(meio.map(p => (p[0] - mx) ** 2 + (p[1] - my) ** 2))) / escala
 }
 
+/** Altura média do pulso na imagem (y menor = mais alto) e o tamanho médio da mão, na mesma unidade. */
+function altura(trilha, proporcao) {
+  const presentes = trilha.filter(Boolean)
+  if (!presentes.length) return { y: Infinity, escala: 0 }
+  return {
+    y: media(presentes.map(m => m.pulso[1])),
+    escala: media(presentes.map(m => Math.hypot((m.base[0] - m.pulso[0]) * proporcao, m.base[1] - m.pulso[1]))),
+  }
+}
+
 export function decidirMaoPrincipal(trilhas, proporcao = 1, mao = 'Right') {
   const presenca = trilhas.map(t => t.filter(Boolean).length)
   let principal
+  const alturas = trilhas.map(t => altura(t, proporcao))
   if (Math.min(...presenca) < 0.6 * Math.max(...presenca)) {
     principal = presenca[0] >= presenca[1] ? 0 : 1
+  } else if (Math.abs(alturas[0].y - alturas[1].y) > (alturas[0].escala + alturas[1].escala) / 2) {
+    // Mais de um tamanho de mão de diferença: a mais alta faz o sinal, a outra é apoio.
+    // Na coleta real, a que mais se mexia era a de apoio em vários Obrigados.
+    principal = alturas[0].y < alturas[1].y ? 0 : 1
   } else {
     const mov = trilhas.map(t => balanco(t, proporcao))
     const maior = Math.max(...mov)

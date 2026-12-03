@@ -49,10 +49,21 @@ describe('base com as duas mãos e o corpo', () => {
   it('os exemplos reais publicados se reconhecem entre si (deixando cada um de fora)', () => {
     const { acertos, total, porSinal } = criarReconhecedorCorpo(baseArquivo.exemplos, { mao: config.mao }).avaliar()
     expect(total).toBe(baseArquivo.exemplos.length)
-    // Coleta de 02/12/2026 (233 exemplos, pessoa fluente em Libras): 220 de 233 (94%)
-    // com k=1 e pesoSegunda 3. Se cair abaixo de 90%, alguma mudança piorou o reconhecimento.
+    // Base de 03/12/2026: 231 exemplos da pessoa fluente em Libras (celular em pé) + 9 Obrigados
+    // gravados no notebook. 227 de 240 (94,6%) com k=1, pesoSegunda 3 e a mão principal pela altura.
+    // Se cair abaixo de 90%, alguma mudança piorou o reconhecimento.
     expect(acertos / total).toBeGreaterThanOrEqual(0.9)
     for (const sinal of config.sinais) expect(porSinal[sinal.id]?.total ?? 0).toBeGreaterThan(0)
+  }, 120_000)
+
+  it('o Obrigado feito no notebook é reconhecido só com os exemplos do celular', () => {
+    // O caso que falhava: a mão de apoio, no peito, era escolhida como principal.
+    const celular = baseArquivo.exemplos.filter(e => e.proporcao < 1)
+    const notebook = baseArquivo.exemplos.filter(e => e.proporcao > 1 && e.sinal === 'obrigado')
+    expect(notebook.length).toBeGreaterThan(0)
+    const reconhecedor = criarReconhecedorCorpo(celular, { mao: config.mao })
+    const certos = notebook.filter(e => { const r = reconhecedor.classificar(e); return r.aceito && r.sinal === 'obrigado' })
+    expect(certos.length / notebook.length).toBeGreaterThanOrEqual(0.8)
   }, 120_000)
 
   it('exportar e importar preserva os quadros, sem compartilhar referências', () => {
