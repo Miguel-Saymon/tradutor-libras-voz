@@ -6,6 +6,7 @@ import { validarConfigSinais } from './base.js'
 import { compactarQuadros, criarBaseCorpo, paraExportarCorpo, QUADROS_POR_EXEMPLO, validarBaseCorpo } from './base-corpo.js'
 import { exemploCorpo } from './corpo-sintetico.js'
 import { FORMATO_CORPO } from './corpo.js'
+import { criarReconhecedorCorpo } from './reconhecedor-corpo.js'
 
 const config = validarConfigSinais(configArquivo)
 const exemplo = (sinal = 'obrigado') => { const e = exemploCorpo(sinal); return { ...e, quadros: compactarQuadros(e.quadros) } }
@@ -40,10 +41,19 @@ describe('compactar os quadros de um exemplo', () => {
 })
 
 describe('base com as duas mãos e o corpo', () => {
-  it('aceita o arquivo publicado (vazio)', () => {
-    expect(validarBaseCorpo(baseArquivo, config)).toEqual(criarBaseCorpo('Right'))
+  it('aceita o arquivo publicado, preservando todos os quadros', () => {
+    expect(validarBaseCorpo(baseArquivo, config)).toEqual(baseArquivo)
     expect(baseArquivo.formato).toBe(FORMATO_CORPO)
   })
+
+  it('os exemplos reais publicados se reconhecem entre si (deixando cada um de fora)', () => {
+    const { acertos, total, porSinal } = criarReconhecedorCorpo(baseArquivo.exemplos, { mao: config.mao }).avaliar()
+    expect(total).toBe(baseArquivo.exemplos.length)
+    // Coleta de 02/12/2026 (233 exemplos, pessoa fluente em Libras): 220 de 233 (94%)
+    // com k=1 e pesoSegunda 3. Se cair abaixo de 90%, alguma mudança piorou o reconhecimento.
+    expect(acertos / total).toBeGreaterThanOrEqual(0.9)
+    for (const sinal of config.sinais) expect(porSinal[sinal.id]?.total ?? 0).toBeGreaterThan(0)
+  }, 120_000)
 
   it('exportar e importar preserva os quadros, sem compartilhar referências', () => {
     const base = { ...criarBaseCorpo(), exemplos: [exemplo('obrigado'), exemplo('sim')] }

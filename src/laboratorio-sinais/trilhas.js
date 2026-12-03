@@ -35,11 +35,13 @@ import { INICIO_POSE, maosDoQuadro, poseDoQuadro, quadroCorpoValido } from './co
  *   classificarExemplo({ quadros, proporcao }, preparado, { limiar })
  */
 
+// pesoSegunda 3: na coleta real de 02/12/2026 (233 exemplos), dar mais peso à
+// presença da segunda mão separou melhor os sinais de duas mãos.
 export const PADROES_CORPO = Object.freeze({
   pontos: 32,
   pesoFormato: 1,
   pesoPosicao: 1.5,
-  pesoSegunda: 1,
+  pesoSegunda: 3,
   pesoFormatoSegunda: 0.5,
   janelaMovimento: 7,
   visibilidadeMinima: 0.5,
