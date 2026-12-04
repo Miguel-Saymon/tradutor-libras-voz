@@ -11,6 +11,7 @@
  * y negativo = para cima. A mão principal (rótulo "Right") fica do lado direito.
  */
 
+import { compactarQuadros } from './base-corpo.js'
 import { FORMATO_CORPO, lerCorpo } from './corpo.js'
 import { espelharResultado, FORMATOS, geradorAleatorio, maoSintetica } from './maos-sinteticas.js'
 
@@ -136,18 +137,46 @@ export function gerarCorpo(sinal, {
   return resultados
 }
 
+/**
+ * Uma sessão de câmera: lista de { sinal, opcoes } ou { pausa: ms } (sem mãos, ombros na imagem).
+ * Devolve [{ resultado: { maos, pose }, agora }], como o rastreador de mãos e corpo entrega.
+ */
+export function sessaoCorpo(itens, fps = 30) {
+  const passo = 1000 / fps
+  const semMaos = { maos: { landmarks: [], worldLandmarks: [], handedness: [] }, pose: { landmarks: [] } }
+  const quadros = []
+  let agora = 0
+  for (const item of itens) {
+    const resultados = item.pausa !== undefined
+      ? Array.from({ length: Math.round(item.pausa / passo) }, () => semMaos)
+      : gerarCorpo(item.sinal, { fps, ...item.opcoes })
+    for (const resultado of resultados) {
+      quadros.push({ resultado, agora })
+      agora += passo
+    }
+  }
+  return quadros
+}
+
 /** Um exemplo no formato da base (quadros de corpo.js). */
 export function exemploCorpo(sinal, opcoes = {}) {
   return { sinal, proporcao: 1, quadros: gerarCorpo(sinal, opcoes).map(r => lerCorpo(r.maos, r.pose)).filter(Boolean) }
 }
 
-/** Base sintética com `porSinal` exemplos variados de cada sinal. */
-export function baseCorpoSintetica({ sinais = SINAIS_SINTETICOS, porSinal = 4 } = {}) {
+/**
+ * Base sintética com `porSinal` exemplos variados de cada sinal.
+ * compactar: no máximo 64 quadros por exemplo, como a base de verdade (para validarBaseCorpo).
+ * proporcao: a proporção registrada nos exemplos (a mesma que a tela vai passar).
+ */
+export function baseCorpoSintetica({ sinais = SINAIS_SINTETICOS, porSinal = 4, compactar = false, proporcao = 1 } = {}) {
   return {
     versao: 2, formato: FORMATO_CORPO, mao: 'Right',
-    exemplos: sinais.flatMap((sinal, s) => Array.from({ length: porSinal }, (_, i) => exemploCorpo(sinal, {
-      semente: 100 * s + i + 1, velocidade: 0.85 + 0.1 * i, amplitude: 0.9 + 0.07 * i,
-      deslocamento: [0.03 * (i - 1.5), 0.02 * (1.5 - i)], escala: 0.9 + 0.07 * i,
-    }))),
+    exemplos: sinais.flatMap((sinal, s) => Array.from({ length: porSinal }, (_, i) => {
+      const exemplo = exemploCorpo(sinal, {
+        semente: 100 * s + i + 1, velocidade: 0.85 + 0.1 * i, amplitude: 0.9 + 0.07 * i,
+        deslocamento: [0.03 * (i - 1.5), 0.02 * (1.5 - i)], escala: 0.9 + 0.07 * i,
+      })
+      return { ...exemplo, proporcao, quadros: compactar ? compactarQuadros(exemplo.quadros) : exemplo.quadros }
+    })),
   }
 }

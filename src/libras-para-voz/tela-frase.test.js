@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs'
 import config from '../../public/gestos-config.json'
 import base from '../../public/gestos.json'
 import { CONFIGURACAO_RECONHECIMENTO as parametros } from './configuracao.js'
-import configSinais from '../../public/sinais-config.json'
-import { baseSintetica, sessao } from '../laboratorio-sinais/maos-sinteticas.js'
+import configSinais from '../../public/sinais-duas-maos-config.json'
+import { baseCorpoSintetica, sessaoCorpo } from '../laboratorio-sinais/corpo-sintetico.js'
 
-const mocks = vi.hoisted(() => ({ camera: { iniciar: vi.fn(), parar: vi.fn() }, rastrear: vi.fn() }))
+const mocks = vi.hoisted(() => ({ camera: { iniciar: vi.fn(), parar: vi.fn() }, rastrear: vi.fn(), usarPose: vi.fn() }))
 vi.mock('./camera.js', () => ({ criarCamera: () => mocks.camera }))
-vi.mock('./maos.js', () => ({ criarRastreador: mocks.rastrear }))
+vi.mock('../laboratorio-sinais/rastreador-corpo.js', () => ({ criarRastreadorCorpo: mocks.rastrear }))
 
 class Elemento extends EventTarget {
   value = ''; textContent = ''; disabled = false; hidden = false; files = []; filhos = []
@@ -20,7 +20,7 @@ class Elemento extends EventTarget {
   click() { if (!this.disabled) this.dispatchEvent(new Event('click')) }
 }
 const ids = [...readFileSync(new URL('./index.html', import.meta.url), 'utf8').matchAll(/\bid="([^"]+)"/g)].map(m => m[1])
-let elementos, doc, win, synth, quadro
+let elementos, doc, win, synth, quadro, entregar
 const el = id => elementos.get(id)
 const exemplo = id => {
   const vetor = base.exemplos.find(e => e.gesto === id).vetor
@@ -50,9 +50,12 @@ beforeEach(async () => {
   vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(text) { this.text = text } })
   vi.stubGlobal('fetch', vi.fn(async url => ({ ok: true, json: async () => String(url).endsWith('gestos-config.json') ? config : base })))
   mocks.camera.iniciar.mockResolvedValue(true)
+  mocks.usarPose.mockResolvedValue()
   mocks.rastrear.mockImplementation(async (video, canvas, callbacks) => {
-    quadro = callbacks.aoResultado
-    return { iniciar() {}, parar() {} }
+    // O rastreador entrega { maos, pose }; os gestos parados só usam as mãos.
+    entregar = callbacks.aoResultado
+    quadro = maos => callbacks.aoResultado({ maos, pose: { landmarks: [] } })
+    return { iniciar() {}, parar() {}, usarPose: mocks.usarPose }
   })
   await import('./main.js')
   await vi.waitFor(() => expect(el('estado-coleta').textContent).toContain('Base de public'))
@@ -198,43 +201,47 @@ describe('tela: pontos → normalização → KNN → estabilidade → frase →
     expect(linha.filhos[1].textContent).toBe('1/2 (50%)')
     expect(el('sequencia-avaliacao').textContent).toContain('Indicador')
   })
-  it('troca para sinais com movimento: baixa a base só então e monta a mesma frase', async () => {
+  it('troca para sinais com movimento: liga a pose, baixa a base só então e monta a mesma frase', async () => {
     // O segmentador mede tempo; aqui o relógio acompanha os temporizadores falsos.
     vi.spyOn(performance, 'now').mockImplementation(() => Date.now())
-    const baseSinais = baseSintetica({ proporcao: 4 / 3 })
+    const baseSinais = baseCorpoSintetica({ porSinal: 4, compactar: true, proporcao: 4 / 3 })
     fetch.mockImplementation(async url => ({
       ok: true,
-      json: async () => String(url).endsWith('sinais-config.json') ? configSinais
-        : String(url).endsWith('sinais-exemplos.json') ? baseSinais
+      json: async () => String(url).endsWith('sinais-duas-maos-config.json') ? configSinais
+        : String(url).endsWith('sinais-duas-maos.json') ? baseSinais
           : String(url).endsWith('gestos-config.json') ? config : base,
     }))
-    const camera = itens => { for (const { resultado } of sessao(itens)) { vi.advanceTimersByTime(33); quadro(resultado) } }
+    const camera = itens => { for (const { resultado } of sessaoCorpo(itens)) { vi.advanceTimersByTime(33); entregar(resultado) } }
     try {
+      // Com os gestos parados, a câmera começa sem a pose.
+      expect(mocks.rastrear.mock.calls[0][2].pose).toBe(false)
       expect(fetch.mock.calls.some(([url]) => String(url).includes('sinais'))).toBe(false)
       el('tipo-sinais').checked = true
       el('tipo-sinais').dispatchEvent(new Event('change'))
+      expect(mocks.usarPose).toHaveBeenLastCalledWith(true)
       expect(el('gesto-previsto').hidden).toBe(true)
       expect(el('sinal-reconhecido').hidden).toBe(false)
       await vi.waitFor(() => expect(el('estado-sinais').textContent).toContain('Pronto'))
-      expect(el('orientacao-visualizacao').textContent).toContain('Tchau → “tchau”')
+      expect(el('orientacao-visualizacao').textContent).toContain('Obrigado → “obrigado”')
 
-      camera([{ pausa: 300 }, { sinal: 'tchau', opcoes: { semente: 501 } }, { pausa: 700 }, { sinal: 'sim', opcoes: { semente: 502 } }, { pausa: 700 }])
-      expect(el('frase-acumulada').textContent).toBe('tchau sim')
-      expect(el('sinal-reconhecido').textContent).toBe('Sim → “sim”')
+      camera([{ pausa: 300 }, { sinal: 'tchau', opcoes: { semente: 501 } }, { pausa: 700 }, { sinal: 'obrigado', opcoes: { semente: 502 } }, { pausa: 700 }])
+      expect(el('frase-acumulada').textContent).toBe('tchau obrigado')
+      expect(el('sinal-reconhecido').textContent).toBe('Obrigado → “obrigado”')
 
       modo('teste')
       camera([{ sinal: 'nao', opcoes: { semente: 503 } }, { pausa: 700 }])
-      expect(el('frase-acumulada').textContent).toBe('tchau sim')
+      expect(el('frase-acumulada').textContent).toBe('tchau obrigado')
       expect(el('estado-sinais').textContent).toContain('teste')
 
       modo('uso')
       el('tipo-sinais').checked = false
       el('tipo-gestos').checked = true
       el('tipo-gestos').dispatchEvent(new Event('change'))
+      expect(mocks.usarPose).toHaveBeenLastCalledWith(false)
       expect(el('gesto-previsto').hidden).toBe(false)
       expect(el('estado-sinais').hidden).toBe(true)
       frames(parametros.quadrosSeguidos)
-      expect(el('frase-acumulada').textContent).toBe('tchau sim aberta')
+      expect(el('frase-acumulada').textContent).toBe('tchau obrigado aberta')
     } finally {
       vi.restoreAllMocks()
     }

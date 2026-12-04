@@ -7,16 +7,22 @@ import { DrawingUtils, FilesetResolver, HandLandmarker, PoseLandmarker } from '@
  * um resultado por quadro novo do vídeo), mas roda também o modelo de pose
  * (pose_landmarker_lite.task) e desenha o tronco e o rosto atrás das mãos.
  *
- * criarRastreadorCorpo(video, canvas, { aoResultado, aoMedir, aoErro })
- *   aoResultado({ maos, pose }) a cada quadro novo (para lerCorpo de corpo.js)
+ * criarRastreadorCorpo(video, canvas, { aoResultado, aoMedir, aoErro, pose? })
+ *   aoResultado({ maos, pose }) a cada quadro novo (para lerCorpo de corpo.js);
+ *     com a pose desligada, pose vem vazia ({ landmarks: [] })
  *   aoMedir({ fps, maos, corpo }) uma vez por segundo
- *   → { iniciar(), parar() }
+ *   pose: começa com a pose ligada (padrão) ou desligada
+ *   → { iniciar(), parar(), usarPose(ligada) }
+ *   usarPose(true) carrega o modelo de pose na primeira vez (Promise); usarPose(false)
+ *   para de rodar a pose sem descarregá-la. Assim a tela de Libras → Voz só paga
+ *   pela pose quando alguém escolhe os sinais com movimento.
  */
 
 // Só tronco, braços e rosto (pontos 0 a 16 da pose).
 const CONEXOES_TRONCO = PoseLandmarker.POSE_CONNECTIONS.filter(({ start, end }) => start <= 16 && end <= 16)
+const SEM_POSE = Object.freeze({ landmarks: [], worldLandmarks: [] })
 
-export async function criarRastreadorCorpo(video, canvas, { aoMedir = () => {}, aoErro = () => {}, aoResultado = () => {} } = {}) {
+export async function criarRastreadorCorpo(video, canvas, { aoMedir = () => {}, aoErro = () => {}, aoResultado = () => {}, pose: comPose = true } = {}) {
   const base = `${import.meta.env.BASE_URL}mediapipe/`
   const arquivos = await FilesetResolver.forVisionTasks(`${base}wasm`)
   async function criar(Tarefa, modelo, extra) {
@@ -28,26 +34,38 @@ export async function criarRastreadorCorpo(video, canvas, { aoMedir = () => {}, 
       return Tarefa.createFromOptions(arquivos, { ...opcoes, baseOptions: { ...opcoes.baseOptions, delegate: 'CPU' } })
     }
   }
+  const criarPose = () => criar(PoseLandmarker, 'pose_landmarker_lite.task', { numPoses: 1 })
   const detectorMaos = await criar(HandLandmarker, 'hand_landmarker.task', { numHands: 2 })
-  let detectorPose
-  try {
-    detectorPose = await criar(PoseLandmarker, 'pose_landmarker_lite.task', { numPoses: 1 })
-  } catch (erro) {
-    detectorMaos.close()
-    throw erro
+  let detectorPose = null, poseLigada = comPose, criandoPose = null
+  if (comPose) {
+    try {
+      detectorPose = await criarPose()
+    } catch (erro) {
+      detectorMaos.close()
+      throw erro
+    }
   }
   const ctx = canvas.getContext('2d')
-  if (!ctx) { detectorMaos.close(); detectorPose.close(); throw new Error('Canvas indisponível neste navegador.') }
+  if (!ctx) { detectorMaos.close(); detectorPose?.close(); throw new Error('Canvas indisponível neste navegador.') }
   const desenho = new DrawingUtils(ctx)
   let quadro = null, fechado = false, ultimoTempoVideo = -1
   let inicioMedicao = performance.now(), quadros = 0, totalMaos = 0, corpoVisivel = false
+
+  function usarPose(ligada) {
+    poseLigada = ligada
+    if (!ligada || detectorPose || fechado) return Promise.resolve()
+    criandoPose ??= criarPose()
+      .then(detector => { if (fechado) detector.close(); else detectorPose = detector })
+      .finally(() => { criandoPose = null })
+    return criandoPose
+  }
 
   function parar() {
     if (fechado) return
     fechado = true
     cancelAnimationFrame(quadro)
     detectorMaos.close()
-    detectorPose.close()
+    detectorPose?.close()
     desenho.close()
     if (quadro !== null) {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
@@ -66,7 +84,7 @@ export async function criarRastreadorCorpo(video, canvas, { aoMedir = () => {}, 
           canvas.height = video.videoHeight
         }
         const maos = detectorMaos.detectForVideo(video, agora)
-        const pose = detectorPose.detectForVideo(video, agora)
+        const pose = poseLigada && detectorPose ? detectorPose.detectForVideo(video, agora) : SEM_POSE
         ctx.clearRect(0, 0, canvas.width, canvas.height)
         for (const pontos of pose.landmarks) {
           desenho.drawConnectors(pontos, CONEXOES_TRONCO, { color: '#dcebfb', lineWidth: 2 })
@@ -93,5 +111,5 @@ export async function criarRastreadorCorpo(video, canvas, { aoMedir = () => {}, 
     }
   }
 
-  return { iniciar() { if (!fechado && quadro === null) quadro = requestAnimationFrame(processar) }, parar }
+  return { iniciar() { if (!fechado && quadro === null) quadro = requestAnimationFrame(processar) }, parar, usarPose }
 }

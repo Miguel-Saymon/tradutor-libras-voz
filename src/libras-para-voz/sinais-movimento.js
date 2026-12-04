@@ -1,21 +1,26 @@
-import { validarBaseSinais, validarConfigSinais } from '../laboratorio-sinais/base.js'
-import { calibrarLimiar, classificarTrecho, prepararModelos } from '../laboratorio-sinais/classificador.js'
-import { criarLeitorDeTrechos } from '../laboratorio-sinais/leitor.js'
+import { validarConfigSinais } from '../laboratorio-sinais/base.js'
+import { compactarQuadros, validarBaseCorpo } from '../laboratorio-sinais/base-corpo.js'
+import { lerCorpo } from '../laboratorio-sinais/corpo.js'
+import { criarReconhecedorCorpo } from '../laboratorio-sinais/reconhecedor-corpo.js'
+import { criarSegmentador } from '../laboratorio-sinais/trecho.js'
 
 /*
- * Sinais com movimento (Oi, Tchau, Sim, Não) na tela Libras → Voz.
+ * Sinais com movimento na tela Libras → Voz: os 10 sinais com as duas mãos e o
+ * corpo (oi, tchau, sim, não, tudo bem, bom dia, boa tarde, boa noite, obrigado,
+ * por favor).
  *
  * Usa os mesmos módulos e a mesma base do Laboratório de sinais
- * (public/sinais-config.json e public/sinais-exemplos.json), sem mexer nos
- * gestos parados. A base só é baixada quando carregar() é chamado, ou seja,
+ * (public/sinais-duas-maos-config.json e public/sinais-duas-maos.json), sem mexer
+ * nos gestos parados. A base só é baixada quando carregar() é chamado, ou seja,
  * quando alguém escolhe "Sinais com movimento" na tela.
  *
  * Funções
  *   criarSinaisMovimento({ aoEstado, aoSinal, buscar?, raiz? })
  *   carregar() → Promise com a configuração. Baixa e prepara uma vez; se falhar,
  *     a próxima chamada tenta de novo.
- *   atualizar(resultado, proporcao, agora?) → uma vez por quadro da câmera, com o
- *     resultado do MediaPipe. Quando um trecho termina, classifica e chama aoSinal.
+ *   atualizar({ maos, pose }, proporcao, agora?) → uma vez por quadro da câmera, com
+ *     o resultado do rastreador de mãos e corpo. Quando um trecho termina (as mãos
+ *     saem da câmera), classifica e chama aoSinal.
  *   reiniciar() → esquece o trecho atual (trocar de modo, parar a câmera).
  *   sinais() → lista { id, nome, palavra, ... } depois de carregar.
  *
@@ -23,19 +28,21 @@ import { criarLeitorDeTrechos } from '../laboratorio-sinais/leitor.js'
  *   aoEstado({ fase, mensagem }) com fase 'carregando' | 'erro' | 'aguardando' |
  *     'gravando' | 'esperando-saida'. A mensagem é para mostrar na tela.
  *   aoSinal({ sinal, nome, palavra, aceito, motivo, distancia, confianca, movimento,
- *     espelhada, corrigidos }) a cada trecho classificado, aceito ou não (motivo diz
- *     por que não foi; espelhada e corrigidos vêm de leitor.js).
+ *     espelhada, duasMaos, semPose }) a cada trecho classificado, aceito ou não
+ *     (motivo diz por que não foi).
  */
+
+const ARQUIVO_CONFIG = 'sinais-duas-maos-config.json'
+const ARQUIVO_BASE = 'sinais-duas-maos.json'
 
 export function criarSinaisMovimento({
   aoEstado = () => {}, aoSinal = () => {},
   buscar = (...argumentos) => globalThis.fetch(...argumentos), raiz = import.meta.env.BASE_URL,
 } = {}) {
-  // Leitor = quadro da mão + segmentador + correção de rótulo trocado (leitor.js).
-  // Recriado com a mão da configuração quando ela carrega.
-  let segmentador = criarLeitorDeTrechos()
-  let carregamento = null, config = null, preparado = null, limiar = Infinity
-  let vigia = null, ultimaMensagem = ''
+  // Sinais em duas partes (bom dia, boa tarde, boa noite) são mais longos: até 6 s, como no laboratório.
+  const segmentador = criarSegmentador({ duracaoMaximaMs: 6000 })
+  let carregamento = null, config = null, reconhecedor = null
+  let vigia = null, ultimaMensagem = '', proporcaoAtual = 4 / 3
 
   function avisar(fase, mensagem) {
     if (mensagem === ultimaMensagem) return
@@ -44,15 +51,15 @@ export function criarSinaisMovimento({
   }
 
   function mostrarFase() {
-    if (!preparado) return
+    if (!reconhecedor) return
     const { fase, descarte } = segmentador.estado()
     const maximo = Math.round(segmentador.configuracao.duracaoMaximaMs / 1000)
     const mensagens = {
-      gravando: 'Gravando o sinal… abaixe a mão quando terminar.',
-      'esperando-saida': `Passou de ${maximo} segundos e foi descartado. Abaixe a mão para recomeçar.`,
+      gravando: 'Gravando o sinal… abaixe as mãos quando terminar.',
+      'esperando-saida': `Passou de ${maximo} segundos e foi descartado. Abaixe as mãos para recomeçar.`,
       aguardando: descarte === 'curto'
-        ? 'Movimento curto demais, descartado. Levante a mão, faça o sinal e abaixe.'
-        : 'Pronto: levante a mão, faça o sinal e abaixe a mão.',
+        ? 'Movimento curto demais, descartado. Levante as mãos, faça o sinal e abaixe.'
+        : 'Pronto: levante as mãos, faça o sinal e abaixe as mãos.',
     }
     avisar(fase, mensagens[fase])
   }
@@ -66,15 +73,13 @@ export function criarSinaisMovimento({
   function carregar() {
     carregamento ??= (async () => {
       avisar('carregando', 'Carregando os sinais com movimento…')
-      const novaConfig = validarConfigSinais(await lerJson('sinais-config.json'))
-      const base = validarBaseSinais(await lerJson('sinais-exemplos.json'), novaConfig)
+      const novaConfig = validarConfigSinais(await lerJson(ARQUIVO_CONFIG))
+      const base = validarBaseCorpo(await lerJson(ARQUIVO_BASE), novaConfig)
       const faltando = novaConfig.sinais.filter(s => !base.exemplos.some(e => e.sinal === s.id))
       if (faltando.length) throw new Error(`Faltam exemplos de: ${faltando.map(s => s.nome).join(', ')}.`)
-      const novoPreparado = prepararModelos(base.exemplos)
-      limiar = calibrarLimiar(novoPreparado)
+      reconhecedor = criarReconhecedorCorpo(base.exemplos, { mao: novaConfig.mao })
       config = novaConfig
-      preparado = novoPreparado
-      segmentador = criarLeitorDeTrechos({ mao: config.mao })
+      segmentador.reiniciar()
       mostrarFase()
       return config
     })().catch(erro => {
@@ -87,20 +92,21 @@ export function criarSinaisMovimento({
 
   function concluir(trecho) {
     mostrarFase()
-    if (!trecho || !preparado) return null
-    const resultado = classificarTrecho(trecho.quadros, preparado, { limiar })
+    if (!trecho || !reconhecedor) return null
+    const resultado = reconhecedor.classificar({ quadros: compactarQuadros(trecho.quadros), proporcao: proporcaoAtual })
     const sinal = config.sinais.find(s => s.id === resultado.sinal)
-    const completo = { ...resultado, nome: sinal.nome, palavra: sinal.palavra, espelhada: trecho.espelhada, corrigidos: trecho.corrigidos }
+    const completo = { ...resultado, nome: sinal.nome, palavra: sinal.palavra }
     aoSinal(completo)
     return completo
   }
 
-  function atualizar(resultado, proporcao = 4 / 3, agora = performance.now()) {
-    if (!preparado) return null
-    const trecho = segmentador.atualizar(resultado, proporcao, agora)
+  function atualizar({ maos, pose } = {}, proporcao = 4 / 3, agora = performance.now()) {
+    if (!reconhecedor) return null
+    proporcaoAtual = proporcao
+    const trecho = segmentador.atualizar(lerCorpo(maos, pose), agora)
     // Se os quadros pararem de chegar (vídeo travado), o trecho termina mesmo assim.
     clearTimeout(vigia)
-    vigia = setTimeout(() => concluir(segmentador.encerrarSeParado()), segmentador.configuracao.toleranciaAusenciaMs + 150)
+    vigia = setTimeout(() => concluir(segmentador.atualizar(null)), segmentador.configuracao.toleranciaAusenciaMs + 150)
     return concluir(trecho)
   }
 

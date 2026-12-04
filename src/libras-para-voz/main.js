@@ -28,7 +28,7 @@ const estadoSinais = document.querySelector('#estado-sinais')
 const orientacao = document.querySelector('#orientacao-visualizacao')
 const dica = document.querySelector('#dica-reconhecimento')
 const DICA_GESTOS = 'Mantenha a mão no enquadramento até a palavra aparecer. Retire a mão ou mude de gesto para continuar.'
-const DICA_SINAIS = 'Levante a mão, faça o sinal uma vez e abaixe a mão até ela sair da câmera. A palavra aparece quando a mão sai.'
+const DICA_SINAIS = 'Enquadre do peito para cima. Levante as mãos, faça o sinal uma vez e abaixe as mãos até saírem da câmera. A palavra aparece quando as mãos saem.'
 let tipo = 'gestos'
 let orientacaoGestos = ''
 
@@ -55,7 +55,7 @@ const sinais = criarSinaisMovimento({
 
 function orientacaoSinais() {
   const lista = sinais.sinais()
-  return lista.length ? `Use a mão direita. ${lista.map(s => `${s.nome} → “${s.palavra}”`).join('; ')}.` : ''
+  return lista.length ? `Use uma ou as duas mãos, como no sinal. ${lista.map(s => `${s.nome} → “${s.palavra}”`).join('; ')}.` : ''
 }
 
 function avisarModoSinais() {
@@ -70,6 +70,10 @@ async function definirTipo(novo) {
   const comSinais = tipo === 'sinais'
   coleta.limpar('tipo') // zera o filtro dos gestos parados e o temporizador de quadros
   sinais.reiniciar()
+  // A pose (ombros e rosto) só roda com os sinais com movimento.
+  rastreador?.usarPose(comSinais).catch(() => {
+    if (tipo === 'sinais') sinalReconhecido.textContent = 'Não foi possível carregar o modelo do corpo.'
+  })
   gestoPrevisto.hidden = comSinais
   sinalReconhecido.hidden = !comSinais
   estadoSinais.hidden = !comSinais
@@ -230,17 +234,19 @@ iniciar.addEventListener('click', async () => {
   try {
     if (!await camera.iniciar() || atual !== sessao) return
     etapa = 'modelo'
-    estado.textContent = 'Carregando o modelo de mãos…'
-    // MediaPipe só é importado quando o usuário inicia esta tela.
-    const { criarRastreador } = await import('./maos.js')
+    estado.textContent = tipo === 'sinais' ? 'Carregando os modelos de mãos e corpo…' : 'Carregando o modelo de mãos…'
+    // MediaPipe só é importado quando o usuário inicia esta tela. O mesmo rastreador
+    // serve aos dois tipos; a pose só é ligada com os sinais com movimento.
+    const { criarRastreadorCorpo } = await import('../laboratorio-sinais/rastreador-corpo.js')
     if (atual !== sessao) return
-    const novo = await criarRastreador(video, canvas, {
-      aoResultado: resultado => {
+    const novo = await criarRastreadorCorpo(video, canvas, {
+      pose: tipo === 'sinais',
+      aoResultado: ({ maos: resultadoMaos, pose }) => {
         if (atual !== sessao) return
-        if (tipo === 'gestos') { coleta.atualizar(resultado); return }
+        if (tipo === 'gestos') { coleta.atualizar(resultadoMaos); return }
         // Sinais com movimento: só em Usar e Teste (coleta e avaliação ficam no laboratório).
         if (!['uso', 'teste'].includes(modo.value)) return
-        sinais.atualizar(resultado, video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3)
+        sinais.atualizar({ maos: resultadoMaos, pose }, video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 4 / 3)
       },
       aoMedir: dados => {
         if (atual !== sessao) return
@@ -251,6 +257,8 @@ iniciar.addEventListener('click', async () => {
     })
     if (atual !== sessao) { novo.parar(); return }
     rastreador = novo
+    // O tipo pode ter mudado enquanto os modelos carregavam.
+    rastreador.usarPose(tipo === 'sinais').catch(() => {})
     rastreador.iniciar()
     estado.textContent = 'Câmera ativa. Mostre uma ou duas mãos dentro do enquadramento.'
   } catch (erro) {
