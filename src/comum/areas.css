@@ -8,8 +8,7 @@
 .navegacao-areas [data-sair-organizacao] { margin-left: auto; font-size: .875rem; }
 .navegacao-areas :focus-visible, .pagina-organizacao :focus-visible { outline: 3px solid var(--libras); outline-offset: 3px; }
 .pagina-inicial { max-width: 70rem; }
-.pagina-inicial .titulo-grifado { animation: none; }
-.pagina-inicial .grifo { animation: none; }
+/* O título sobe e os grifos se desenham ao abrir (estilos.css), menos para quem pede movimento reduzido. */
 .pagina-inicial .introducao { color: var(--tinta-suave); }
 .pagina-inicial .cartao { min-height: 12rem; }
 .pagina-inicial .limites { margin-top: 2rem; max-width: 75ch; }
